@@ -2,6 +2,7 @@ package app.quiz.api;
 
 import app.quiz.content.ContentModel.Level;
 import app.quiz.content.ContentModel.QType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +27,14 @@ public final class Dtos {
     }
 
     public record BatchRequest(List<String> ids) {
+    }
+
+    public record AnswerRequest(String choiceId, String text) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AnswerResult(boolean correct, String explanation, String correctChoiceId,
+                               List<String> acceptedAnswers) {
     }
 
     public record ErrorBody(String error, String message) {
