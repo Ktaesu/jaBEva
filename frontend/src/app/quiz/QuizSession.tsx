@@ -30,7 +30,8 @@ async function startSession(keywordId: string, level: Playable): Promise<Session
   const [raw, store] = await Promise.all([getQuestions(keywordId, level), createRecordStore()]);
   const { wrongNotes } = await store.load();
   return {
-    questions: buildSession(raw),
+    // ESSAY cannot be answered in M1 (backend answers 400), so never offer it.
+    questions: buildSession(raw.filter((q) => q.type !== "ESSAY")),
     store,
     notes: new Map(wrongNotes.map((n) => [n.questionId, n])),
   };
@@ -62,7 +63,7 @@ function Runner({ keywordId, level }: { keywordId: string; level: Playable }) {
   if (data.questions.length === 0) {
     return (
       <>
-        <p className="muted">이 난이도에는 아직 문제가 없습니다.</p>
+        <p className="muted">풀 수 있는 문제가 없습니다</p>
         <Link href={`/keyword/${encodeURIComponent(keywordId)}`}>키워드로 돌아가기</Link>
       </>
     );
@@ -113,6 +114,8 @@ function Play({
   async function handleNext() {
     const result = lastResult.current;
     if (!result) return;
+    // Clear synchronously so a second click during the awaits below is a no-op.
+    lastResult.current = null;
     const now = new Date().toISOString();
     try {
       await store.addAttempt({
@@ -130,7 +133,6 @@ function Play({
     } catch {
       // persistence problems must not block the learning flow
     }
-    lastResult.current = null;
     setItems((prev) => [
       ...prev,
       { questionId: question.id, body: question.body, correct: result.correct },
