@@ -38,7 +38,7 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 ## 4. 수동 절차 (순서대로, 사람이 수행)
 
 1. **GitHub 저장소 생성 및 push**: 이 저장소를 GitHub에 올리고 Actions의 CI(`backend`, `frontend` 잡)가 통과하는지 확인합니다.
-2. **Neon**: 프로젝트와 데이터베이스를 생성하고, 연결 정보(호스트, DB명, 사용자, 비밀번호)를 확인합니다. JDBC URL 형태로 `SPRING_DATASOURCE_URL`을 준비합니다(`sslmode=require`).
+2. **Neon**: 프로젝트와 데이터베이스를 생성하고, 연결 정보(호스트, DB명, 사용자, 비밀번호)를 확인합니다. JDBC URL 형태로 `SPRING_DATASOURCE_URL`을 준비합니다(`sslmode=require`). Neon 기본 연결 문자열은 풀러(`-pooler`) 엔드포인트이므로, Flyway/JDBC에는 풀러가 아닌 직접(direct, non-pooled) 연결 문자열을 사용합니다 [확인 필요].
 3. **Render** (New > Web Service, 저장소 연결):
    - Runtime: Docker
    - Dockerfile Path: `backend/Dockerfile`
@@ -46,11 +46,11 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
    - Instance type: Free (조건은 3절 참고)
    - Environment: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`
    - Health Check Path: `/api/health`
-   - Auto-Deploy: On, Build Filters(경로 필터)에 Included Paths로 `backend/**`, `content/**` 지정 (프론트 변경에는 재배포하지 않음)
+   - Auto-Deploy: On, Build Filters(경로 필터)에 Included Paths로 `backend/**`, `content/**` 지정 (프론트 변경에는 재배포하지 않음). CI가 통과한 뒤에만 배포하려면 Auto-Deploy 옵션을 "After CI checks pass"로 설정할 수 있습니다 [확인 필요].
    - 배포 후 `https://<service>.onrender.com/api/health`가 200인지, `/api/categories`에 콘텐츠가 나오는지 확인합니다.
 4. **Vercel** (Add New Project, 같은 저장소):
    - Root Directory: `frontend`
-   - Environment Variable: `BACKEND_URL` = Render 서비스 URL (빌드 시점 변수이므로 첫 배포 전에 설정)
+   - Environment Variable: `BACKEND_URL` = Render 서비스 URL (빌드 시점 변수이므로 첫 배포 전에 설정). Production뿐 아니라 **Preview** 환경에도 같은 변수를 설정해야 합니다(없으면 Preview 배포가 localhost로 rewrite 됨).
    - 배포 후 사이트에서 `/api/health`가 프록시되어 200인지 확인합니다.
 5. **PWA 설치 확인(모바일)**: 모바일 브라우저로 Vercel URL에 접속해 홈 화면에 추가하고, 초급 문제 풀이가 되는지 확인합니다.
    - Android Chrome: 메뉴 > 앱 설치 / 홈 화면에 추가
@@ -58,6 +58,6 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 
 ## 5. 운영 메모
 
-- **콜드 스타트**: 무료 인스턴스가 슬립 상태면 첫 요청에 30~60초가 걸릴 수 있습니다. 앱은 이때 깨우는 중(wake-up) 화면을 보여줍니다.
+- **콜드 스타트**: 무료 인스턴스가 슬립 상태면 첫 요청에 30~60초가 걸릴 수 있습니다 [확인 필요: JVM 콜드 스타트는 더 길 수 있으므로 첫 배포 후 실측]. 앱은 이때 깨우는 중(wake-up) 화면을 보여줍니다.
 - **중복 인스턴스 기동**: 배포 중 Render 인스턴스 둘이 동시에 기동하면 한쪽이 시드 insert에서 충돌해 실패 후 재시작될 수 있습니다. 알려진 현상이며 무해합니다(재시작 후 정상).
 - **콘텐츠 갱신**: `content/` 변경이 main에 반영되면 경로 필터에 의해 Render가 재배포되고, 기동 시 시드가 갱신됩니다.
