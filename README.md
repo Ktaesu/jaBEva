@@ -1,4 +1,4 @@
-# 퀴즈 앱 (Java/Spring + Next.js PWA)
+# jaBEva (Java/Spring + Next.js PWA)
 
 정처기 등 개념 학습용 퀴즈 PWA. 문제 콘텐츠는 저장소의 `content/`에 두고, 백엔드가 기동 시 PostgreSQL에 시드합니다.
 
@@ -26,6 +26,11 @@ npm ci
 npm test
 npm run build && npm run start   # BACKEND_URL은 빌드 시점에 읽힘 (frontend/.env.example 참고)
 ```
+
+## 라이선스
+
+- 코드: [MIT](LICENSE)
+- 문제 콘텐츠(`content/`): [CC BY-NC 4.0](content/LICENSE.md)
 
 ## 문서
 

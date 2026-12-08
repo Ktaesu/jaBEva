@@ -1,6 +1,6 @@
-# Quiz PWA frontend
+# jaBEva PWA frontend
 
-Next.js 16 PWA for the quiz app (study by category/keyword, answers stored locally in IndexedDB via Dexie).
+Next.js 16 PWA for jaBEva (study by category/keyword, answers stored locally in IndexedDB via Dexie).
 The browser calls `/api/*`; Next rewrites that to the Spring Boot backend (see `../backend`).
 
 ## Commands

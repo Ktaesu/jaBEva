@@ -4,7 +4,7 @@ import TabBar from "@/components/TabBar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "퀴즈앱",
+  title: "jaBEva",
   description: "키워드별 개념 학습과 퀴즈",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
