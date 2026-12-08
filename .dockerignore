@@ -1,0 +1,13 @@
+.git
+.github
+.superpowers
+.playwright-mcp
+docs
+**/node_modules
+frontend
+**/.next
+backend/build
+backend/.gradle
+**/.gradle
+*.log
+.env*
