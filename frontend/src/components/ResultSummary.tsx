@@ -8,12 +8,13 @@ export interface SummaryItem {
 
 interface Props {
   items: SummaryItem[];
-  keywordId: string;
+  backHref: string;
+  backLabel: string;
   persistent: boolean;
   onRetry: () => void;
 }
 
-export default function ResultSummary({ items, keywordId, persistent, onRetry }: Props) {
+export default function ResultSummary({ items, backHref, backLabel, persistent, onRetry }: Props) {
   const correctCount = items.filter((i) => i.correct).length;
   const score = items.length === 0 ? 0 : Math.round((correctCount / items.length) * 100);
   return (
@@ -33,8 +34,8 @@ export default function ResultSummary({ items, keywordId, persistent, onRetry }:
         <button type="button" className="primary" onClick={onRetry}>
           다시 풀기
         </button>
-        <Link className="secondary" href={`/keyword/${encodeURIComponent(keywordId)}`}>
-          키워드로 돌아가기
+        <Link className="secondary" href={backHref}>
+          {backLabel}
         </Link>
       </div>
     </section>
