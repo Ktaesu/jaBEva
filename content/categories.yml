@@ -1,0 +1,4 @@
+categories:
+  - id: auth
+    name: 인증/인가
+    order: 1
