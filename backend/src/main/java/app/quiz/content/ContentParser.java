@@ -80,14 +80,14 @@ public class ContentParser {
                 choices = new ArrayList<>();
                 for (Object c : list(fm.get("choices"))) {
                     Map<String, Object> cm = asMap(c, file);
-                    choices.add(new Choice(str(cm, "id", file), str(cm, "text", file)));
+                    choices.add(new Choice(str(cm, "id", file), stringScalar(cm.get("text"), "선택지 text", fm, file)));
                 }
                 correct = str(fm, "correct", file);
             }
             case SHORT -> {
                 accepted = new ArrayList<>();
                 for (Object a : list(fm.get("accepted"))) {
-                    accepted.add(String.valueOf(a));
+                    accepted.add(stringScalar(a, "accepted 항목", fm, file));
                 }
             }
             case ESSAY -> {
@@ -212,6 +212,19 @@ public class ContentParser {
             throw fail(file, "missing field '" + key + "'");
         }
         return String.valueOf(v);
+    }
+
+    /** Rejects scalars YAML 1.1 coerced to boolean/number/null/date (e.g. unquoted `no` -> false). */
+    private String stringScalar(Object v, String what, Map<String, Object> fm, Path file) {
+        if (v instanceof String s && !s.isBlank()) {
+            return s;
+        }
+        throw fail(file, "문제 '" + fm.get("id") + "'의 " + what + " 값이 문자열이 아닙니다(" + describe(v)
+                + "). YAML이 따옴표 없는 값을 다른 타입으로 해석했을 수 있으니 큰따옴표로 감싸세요.");
+    }
+
+    private static String describe(Object v) {
+        return v == null ? "null/빈 값" : v.getClass().getSimpleName() + ": " + v;
     }
 
     private int integer(Map<String, Object> m, String key, Path file) {

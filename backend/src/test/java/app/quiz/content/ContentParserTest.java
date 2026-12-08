@@ -103,6 +103,41 @@ class ContentParserTest {
     }
 
     @Test
+    void unquotedBooleanInAcceptedFails(@TempDir Path dir) throws Exception {
+        copyDir(fixtureRoot(), dir);
+        Path file = dir.resolve("questions/auth/jwt/jwt-inter-001.md");
+        Files.writeString(file, Files.readString(file).replace("  - HS256", "  - no"));
+
+        assertThatThrownBy(() -> parser.parse(dir))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("jwt-inter-001")
+                .hasMessageContaining("accepted")
+                .hasMessageContaining("문자열이 아닙니다");
+    }
+
+    @Test
+    void unquotedNumberInAcceptedFails(@TempDir Path dir) throws Exception {
+        copyDir(fixtureRoot(), dir);
+        Path file = dir.resolve("questions/auth/jwt/jwt-inter-001.md");
+        Files.writeString(file, Files.readString(file).replace("  - HS256", "  - 1.10"));
+
+        assertThatThrownBy(() -> parser.parse(dir))
+                .hasMessageContaining("jwt-inter-001")
+                .hasMessageContaining("Double");
+    }
+
+    @Test
+    void unquotedBooleanChoiceTextFails(@TempDir Path dir) throws Exception {
+        copyDir(fixtureRoot(), dir);
+        Path file = dir.resolve("questions/auth/jwt/jwt-basic-001.md");
+        Files.writeString(file, Files.readString(file).replace("text: Header.Body.Footer", "text: off"));
+
+        assertThatThrownBy(() -> parser.parse(dir))
+                .hasMessageContaining("jwt-basic-001")
+                .hasMessageContaining("선택지 text");
+    }
+
+    @Test
     void missingQuestionSectionFails(@TempDir Path dir) throws Exception {
         copyDir(fixtureRoot(), dir);
         Path file = dir.resolve("questions/auth/jwt/jwt-inter-001.md");
