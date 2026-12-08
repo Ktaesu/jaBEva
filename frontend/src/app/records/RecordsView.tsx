@@ -3,7 +3,7 @@
 import { LoadError, Loading } from "@/components/LoadStatus";
 import PersistenceBanner from "@/components/PersistenceBanner";
 import { getCategories, getQuestions } from "@/lib/api";
-import { createRecordStore } from "@/lib/records";
+import { getRecordStore } from "@/lib/records";
 import type { AttemptRecord } from "@/lib/records";
 import { computeAccuracyByKeyword, computeStreakDays, type KeywordAccuracy } from "@/lib/stats";
 import { useAsync } from "@/lib/use-async";
@@ -42,7 +42,7 @@ async function loadBreakdown(attempts: AttemptRecord[]): Promise<Breakdown> {
 }
 
 async function loadRecords(): Promise<RecordsData> {
-  const store = await createRecordStore();
+  const store = await getRecordStore();
   const { attempts } = await store.load();
   let breakdown: Breakdown | null = null;
   if (attempts.length > 0) {

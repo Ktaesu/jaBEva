@@ -22,7 +22,9 @@ async function healthOk(fetchFn: typeof fetch, timeoutMs: number): Promise<boole
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetchFn("/api/health", { signal: controller.signal, cache: "no-store" });
-    return res.status === 200;
+    if (res.status !== 200) return false;
+    const body: unknown = await res.json();
+    return (body as { status?: unknown } | null)?.status === "ok";
   } catch {
     return false;
   } finally {
@@ -30,7 +32,7 @@ async function healthOk(fetchFn: typeof fetch, timeoutMs: number): Promise<boole
   }
 }
 
-/** Polls /api/health until it answers 200 (cold-start wake-up); throws BackendUnavailableError on timeout. */
+/** Polls /api/health until it answers 200 with {"status":"ok"} (cold-start wake-up); throws BackendUnavailableError on timeout. */
 export async function waitForBackend(options: WaitForBackendOptions = {}): Promise<void> {
   const {
     fetchFn = (...args) => fetch(...args),

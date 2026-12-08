@@ -87,7 +87,10 @@ a { color: var(--brand); }
 .concept { background: #fff; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.5rem 1rem; overflow-wrap: anywhere; }
 .concept pre { overflow-x: auto; background: #f1f5f9; padding: 0.6rem; border-radius: 0.4rem; }
 .card { background: #fff; border: 1px solid var(--border); border-radius: 0.8rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.question-body { font-weight: 600; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-body { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.question-body p, .explanation p { margin: 0 0 0.5rem; }
+.question-body p:last-child, .explanation p:last-child { margin-bottom: 0; }
+.question-body code, .explanation code, .choice code { font-family: ui-monospace, monospace; background: #f1f5f9; padding: 0.05rem 0.3rem; border-radius: 0.25rem; }
 .choices { display: flex; flex-direction: column; gap: 0.5rem; }
 .choice { min-height: 2.75rem; padding: 0.6rem 0.9rem; text-align: left; font-size: 1rem; background: #fff; color: var(--fg); border: 1px solid var(--border); border-radius: 0.6rem; }
 .choice[data-state="selected"] { border-color: var(--brand); background: #eff6ff; }

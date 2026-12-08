@@ -62,6 +62,10 @@ export default function SessionPlayer({ mode, session, backHref, backLabel, onRe
         selfGraded: false,
         answeredAt: now,
       });
+    } catch {
+      // persistence problems must not block the learning flow
+    }
+    try {
       const note = applyAnswer(notes.get(question.id), result.correct, mode, now, question.id);
       if (note) {
         await store.saveWrongNote(note);

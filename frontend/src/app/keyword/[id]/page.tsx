@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Markdown from "react-markdown";
 import { LoadError, Loading } from "@/components/LoadStatus";
 import { getKeyword, getQuestions, type Level } from "@/lib/api";
-import { createRecordStore } from "@/lib/records";
+import { getRecordStore } from "@/lib/records";
 import { hasAttemptFor } from "@/lib/session";
 import { useAsync } from "@/lib/use-async";
 
@@ -16,7 +16,7 @@ const PLAYABLE: { level: Exclude<Level, "ADVANCED">; label: string }[] = [
 
 async function loadKeywordScreen(id: string) {
   const keyword = await getKeyword(id);
-  const store = await createRecordStore();
+  const store = await getRecordStore();
   const { attempts } = await store.load();
   // A level is "완료" when any attempt exists for one of its questions; ids come from getQuestions.
   const done: Record<string, boolean> = {};

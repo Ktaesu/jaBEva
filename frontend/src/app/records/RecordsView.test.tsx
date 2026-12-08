@@ -4,7 +4,7 @@ import type { Category, Question } from "@/lib/api";
 import type { AttemptRecord, RecordStore } from "@/lib/records";
 
 const api = vi.hoisted(() => ({ getCategories: vi.fn(), getQuestions: vi.fn() }));
-const records = vi.hoisted(() => ({ createRecordStore: vi.fn() }));
+const records = vi.hoisted(() => ({ getRecordStore: vi.fn() }));
 
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), ...api }));
 vi.mock("@/lib/records", async (orig) => ({
@@ -27,7 +27,7 @@ const categories: Category[] = [
 ];
 
 function seed(attempts: AttemptRecord[], persistent = true) {
-  records.createRecordStore.mockResolvedValue({
+  records.getRecordStore.mockResolvedValue({
     persistent,
     load: async () => ({ schemaVersion: 1, attempts, wrongNotes: [] }),
   } as unknown as RecordStore);
@@ -75,7 +75,7 @@ describe("RecordsView", () => {
   });
 
   it("shows the retry UI when the store cannot be read", async () => {
-    records.createRecordStore.mockRejectedValue(new Error("boom"));
+    records.getRecordStore.mockRejectedValue(new Error("boom"));
     render(<RecordsView />);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });

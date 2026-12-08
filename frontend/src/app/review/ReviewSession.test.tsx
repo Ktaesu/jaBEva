@@ -6,7 +6,7 @@ import { MemoryRecordStore } from "@/lib/records";
 import type { RecordStore, WrongNote } from "@/lib/records";
 
 const api = vi.hoisted(() => ({ getQuestionsBatch: vi.fn(), submitAnswer: vi.fn() }));
-const records = vi.hoisted(() => ({ createRecordStore: vi.fn() }));
+const records = vi.hoisted(() => ({ getRecordStore: vi.fn() }));
 
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), ...api }));
 vi.mock("@/lib/records", async (orig) => ({
@@ -40,7 +40,7 @@ async function seeded(notes: WrongNote[], persistent = true) {
   const store = new MemoryRecordStore();
   for (const n of notes) await store.saveWrongNote(n);
   Object.defineProperty(store, "persistent", { value: persistent });
-  records.createRecordStore.mockResolvedValue(store as RecordStore);
+  records.getRecordStore.mockResolvedValue(store as RecordStore);
   return store;
 }
 

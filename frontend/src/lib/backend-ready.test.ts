@@ -64,3 +64,24 @@ describe("waitForBackend", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("waitForBackend body check", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not accept a 200 whose body lacks status ok", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("<html>waking</html>", { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"status":"down"}', { status: 200 }))
+      .mockResolvedValue(ok());
+    const p = waitForBackend({ fetchFn });
+    await vi.advanceTimersByTimeAsync(6000);
+    await expect(p).resolves.toBeUndefined();
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+});

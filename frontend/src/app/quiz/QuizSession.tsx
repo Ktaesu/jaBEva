@@ -6,14 +6,14 @@ import { useState } from "react";
 import { LoadError, Loading } from "@/components/LoadStatus";
 import SessionPlayer, { type Session } from "@/components/SessionPlayer";
 import { getQuestions } from "@/lib/api";
-import { createRecordStore } from "@/lib/records";
+import { getRecordStore } from "@/lib/records";
 import { buildSession } from "@/lib/session";
 import { useAsync } from "@/lib/use-async";
 
 type Playable = "BASIC" | "INTERMEDIATE";
 
 async function startSession(keywordId: string, level: Playable): Promise<Session> {
-  const [raw, store] = await Promise.all([getQuestions(keywordId, level), createRecordStore()]);
+  const [raw, store] = await Promise.all([getQuestions(keywordId, level), getRecordStore()]);
   const { wrongNotes } = await store.load();
   return {
     // ESSAY cannot be answered in M1 (backend answers 400), so never offer it.

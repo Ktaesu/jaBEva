@@ -5,7 +5,7 @@ import { LoadError, Loading } from "@/components/LoadStatus";
 import PersistenceBanner from "@/components/PersistenceBanner";
 import SessionPlayer, { type Session } from "@/components/SessionPlayer";
 import { getQuestionsBatch, type Question } from "@/lib/api";
-import { createRecordStore } from "@/lib/records";
+import { getRecordStore } from "@/lib/records";
 import { activeWrongNotes } from "@/lib/records/wrong-note";
 import { buildSession } from "@/lib/session";
 import { useAsync } from "@/lib/use-async";
@@ -25,7 +25,7 @@ async function fetchActive(ids: string[]): Promise<Question[]> {
 }
 
 async function loadReview(): Promise<Review> {
-  const store = await createRecordStore();
+  const store = await getRecordStore();
   const { wrongNotes } = await store.load();
   const pending = activeWrongNotes(wrongNotes);
   // An empty ids list is a 400 on the backend, so skip the call entirely.

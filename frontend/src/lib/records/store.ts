@@ -30,3 +30,15 @@ export async function createRecordStore(
     return new MemoryRecordStore();
   }
 }
+
+let shared: Promise<RecordStore> | undefined;
+
+/** Shared lazy singleton used by all pages (one IndexedDB connection / one memory fallback per tab). */
+export function getRecordStore(): Promise<RecordStore> {
+  return (shared ??= createRecordStore());
+}
+
+/** Test helper: forget the shared store so the next getRecordStore() creates a fresh one. */
+export function resetRecordStoreForTests(): void {
+  shared = undefined;
+}

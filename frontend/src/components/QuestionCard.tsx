@@ -1,7 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import Markdown from "react-markdown";
 import type { AnswerInput, AnswerResult, Question } from "@/lib/api";
+
+/** Choice text is shown inside a <button>, so paragraphs become inline spans. */
+const inlineComponents = { p: ({ children }: { children?: ReactNode }) => <span>{children}</span> };
 
 interface Props {
   question: Question;
@@ -50,7 +54,9 @@ export default function QuestionCard({ question, onSubmit, onNext, isLast = fals
 
   return (
     <section className="card" aria-label="문제">
-      <p className="question-body">{question.body}</p>
+      <div className="question-body">
+        <Markdown>{question.body}</Markdown>
+      </div>
 
       {isChoice ? (
         <div role="radiogroup" aria-label="선택지" className="choices">
@@ -65,7 +71,7 @@ export default function QuestionCard({ question, onSubmit, onNext, isLast = fals
               disabled={submitting || answered}
               onClick={() => setChoiceId(c.id)}
             >
-              {c.text}
+              <Markdown components={inlineComponents}>{c.text}</Markdown>
             </button>
           ))}
         </div>
@@ -107,7 +113,9 @@ export default function QuestionCard({ question, onSubmit, onNext, isLast = fals
           {!isChoice && result.acceptedAnswers && result.acceptedAnswers.length > 0 && (
             <p className="accepted">정답: {result.acceptedAnswers.join(", ")}</p>
           )}
-          <p>{result.explanation}</p>
+          <div className="explanation">
+            <Markdown>{result.explanation}</Markdown>
+          </div>
           <button type="button" className="primary" onClick={onNext}>
             {isLast ? "결과 보기" : "다음"}
           </button>

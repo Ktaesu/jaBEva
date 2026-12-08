@@ -5,7 +5,7 @@ import type { AnswerResult, Question } from "@/lib/api";
 import type { RecordStore, WrongNote } from "@/lib/records";
 
 const api = vi.hoisted(() => ({ getQuestions: vi.fn(), submitAnswer: vi.fn() }));
-const records = vi.hoisted(() => ({ createRecordStore: vi.fn() }));
+const records = vi.hoisted(() => ({ getRecordStore: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("keyword=jwt&level=BASIC"),
@@ -41,7 +41,7 @@ function fakeStore(
     }),
     saveWrongNote: vi.fn(async () => {}),
   };
-  records.createRecordStore.mockResolvedValue(store as RecordStore);
+  records.getRecordStore.mockResolvedValue(store as RecordStore);
   return store;
 }
 
@@ -119,6 +119,17 @@ describe("QuizSession", () => {
     await user.dblClick(await screen.findByRole("button", { name: "결과 보기" }));
     await screen.findByText("0점 (0/1)");
     expect(store.addAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("still saves the wrong note when addAttempt fails", async () => {
+    const store = fakeStore({ failAdd: true });
+    api.submitAnswer.mockResolvedValue(wrong);
+    const user = userEvent.setup();
+    render(<QuizSession />);
+    await answer(user);
+    await user.click(await screen.findByRole("button", { name: "결과 보기" }));
+    await screen.findByText("0점 (0/1)");
+    expect(store.saveWrongNote).toHaveBeenCalledTimes(1);
   });
 
   it("shows the not-saved notice for a non-persistent store", async () => {

@@ -89,3 +89,42 @@ describe("QuestionCard", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("QuestionCard markdown", () => {
+  const mdQ: Question = {
+    id: "q3",
+    level: "BASIC",
+    type: "CHOICE",
+    body: "`alg` 헤더는 **무엇**인가?",
+    choices: [
+      { id: "c1", text: "`HS256`" },
+      { id: "c2", text: "그 외" },
+    ],
+  };
+
+  it("renders inline code and bold in body and choices; choices stay clickable by name", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<QuestionCard question={mdQ} onSubmit={vi.fn()} onNext={() => {}} />);
+    expect(container.querySelector(".question-body code")?.textContent).toBe("alg");
+    expect(container.querySelector(".question-body strong")?.textContent).toBe("무엇");
+    const radio = screen.getByRole("radio", { name: "HS256" });
+    expect(radio.querySelector("code")).not.toBeNull();
+    expect(radio.querySelector("p")).toBeNull();
+    await user.click(radio);
+    expect(radio).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("renders a multi-paragraph explanation as multiple paragraphs", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue({
+      correct: true,
+      explanation: "첫째 문단 `x`\n\n둘째 문단",
+      correctChoiceId: "c1",
+    } satisfies AnswerResult);
+    const { container } = render(<QuestionCard question={mdQ} onSubmit={onSubmit} onNext={() => {}} />);
+    await user.click(screen.getByRole("radio", { name: "HS256" }));
+    await user.click(screen.getByRole("button", { name: "제출" }));
+    await waitFor(() => expect(container.querySelectorAll(".explanation p")).toHaveLength(2));
+    expect(container.querySelector(".explanation code")?.textContent).toBe("x");
+  });
+});
