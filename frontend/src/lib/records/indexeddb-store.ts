@@ -17,9 +17,11 @@ class RecordsDb extends Dexie {
   wrongNotes!: Table<WrongNote, string>;
 
   constructor(options: IndexedDbOptions) {
+    // Omit undefined keys: Dexie merges options, and an explicit undefined
+    // would override its default global IndexedDB/IDBKeyRange.
     super(options.dbName ?? DEFAULT_DB_NAME, {
-      indexedDB: options.indexedDB,
-      IDBKeyRange: options.IDBKeyRange,
+      ...(options.indexedDB && { indexedDB: options.indexedDB }),
+      ...(options.IDBKeyRange && { IDBKeyRange: options.IDBKeyRange }),
     });
     this.version(1).stores({
       attempts: "++id, questionId",
