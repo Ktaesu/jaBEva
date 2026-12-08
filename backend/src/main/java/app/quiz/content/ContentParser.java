@@ -184,11 +184,11 @@ public class ContentParser {
     }
 
     private String sha256(Path file) {
+        // Hash the normalized text (LF newlines, no BOM) so the hash is stable across platforms/checkouts.
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(readNormalized(file).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

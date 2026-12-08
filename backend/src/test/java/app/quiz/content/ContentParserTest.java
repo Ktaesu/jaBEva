@@ -68,19 +68,38 @@ class ContentParserTest {
     }
 
     @Test
-    void crlfFilesParseSameAsLfButHashDiffers(@TempDir Path dir) throws Exception {
+    void crlfAndBomFilesParseAndHashSameAsLf(@TempDir Path dir) throws Exception {
         copyDir(fixtureRoot(), dir);
         Path file = dir.resolve("questions/auth/jwt/jwt-inter-001.md");
         String lf = Files.readString(file).replace("\r\n", "\n");
-        Files.writeString(file, lf.replace("\n", "\r\n"));
-
-        QuestionDef crlf = parser.parse(dir).questions().stream()
-                .filter(q -> q.id().equals("jwt-inter-001")).findFirst().orElseThrow();
-
         QuestionDef original = find("jwt-inter-001");
-        assertThat(crlf.body()).isEqualTo(original.body());
-        assertThat(crlf.explanation()).isEqualTo(original.explanation());
-        assertThat(crlf.acceptedAnswers()).isEqualTo(original.acceptedAnswers());
+
+        Files.writeString(file, lf.replace("\n", "\r\n"));
+        QuestionDef crlf = parseQuestion(dir, "jwt-inter-001");
+        Files.writeString(file, "﻿" + lf);
+        QuestionDef bom = parseQuestion(dir, "jwt-inter-001");
+
+        for (QuestionDef variant : new QuestionDef[] {crlf, bom}) {
+            assertThat(variant.body()).isEqualTo(original.body());
+            assertThat(variant.explanation()).isEqualTo(original.explanation());
+            assertThat(variant.acceptedAnswers()).isEqualTo(original.acceptedAnswers());
+            assertThat(variant.contentHash()).isEqualTo(original.contentHash());
+        }
+    }
+
+    @Test
+    void contentChangeChangesHash(@TempDir Path dir) throws Exception {
+        copyDir(fixtureRoot(), dir);
+        Path file = dir.resolve("questions/auth/jwt/jwt-inter-001.md");
+        Files.writeString(file, Files.readString(file).replace("HS256.", "HS384."));
+
+        assertThat(parseQuestion(dir, "jwt-inter-001").contentHash())
+                .isNotEqualTo(find("jwt-inter-001").contentHash());
+    }
+
+    private QuestionDef parseQuestion(Path root, String id) {
+        return parser.parse(root).questions().stream()
+                .filter(q -> q.id().equals(id)).findFirst().orElseThrow();
     }
 
     @Test
