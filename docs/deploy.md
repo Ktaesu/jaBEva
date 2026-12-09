@@ -22,7 +22,22 @@
 | 백엔드 | `SPRING_DATASOURCE_PASSWORD` | DB 비밀번호 (저장소에 커밋 금지) |
 | 백엔드 | `CONTENT_ROOT` | 이미지 안에서 `/app/content`로 이미 설정됨. 보통 건드리지 않음 |
 | 백엔드 | `PORT` | Render가 주입. `application.properties`의 `server.port=${PORT:8080}`로 매핑 (기본 8080) |
+| 백엔드 | `GEMINI_API_KEY` | (M2, 선택) Gemini API 키. **비우거나 설정하지 않으면** 앱은 정상 기동하고 AI 채점 요청은 자가 채점으로 전환됨(`unavailable`). 저장소 커밋·로그 출력 금지 |
 | 프론트엔드 | `BACKEND_URL` | Render 서비스 URL (예: `https://<service>.onrender.com`). **빌드 시점** 변수: rewrite가 빌드 결과에 고정되므로 변경 후 재배포(재빌드) 필요 |
+
+M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙대로 `GRADING_PASS_SCORE`, `GRADING_QUOTA_PER_IP_PER_DAY`처럼 쓴다):
+
+| 속성 | 기본값 | 설명 |
+|---|---|---|
+| `grading.pass-score` | 70 | 서술형 합격 점수(이상이면 정답 처리) |
+| `grading.max-answer-length` | 2000 | 답안 최대 글자 수(초과 시 400) |
+| `grading.timeout-seconds` | 20 | AI 호출 연결·읽기 타임아웃(초과 시 자가 채점 전환) |
+| `grading.zone` | `Asia/Seoul` | 한도 카운터가 날짜 변경을 판단하는 시간대 |
+| `grading.quota.per-ip-per-day` | 10 | IP별 하루 AI 채점 횟수 |
+| `grading.quota.global-per-day` | 200 | 서비스 전체 하루 AI 채점 횟수 |
+| `grading.quota.trusted-proxy-hops` | 1 | `X-Forwarded-For` 오른쪽에서 건너뛸 신뢰 프록시 수 (7절 참고) |
+| `grading.gemini.model` | `gemini-2.5-flash-lite` | 사용할 Gemini 모델 |
+| `grading.gemini.base-url` | `https://generativelanguage.googleapis.com/v1beta` | API 기준 주소 |
 
 JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k`)로 설정되어 있습니다.
 로컬 검증(512MB 제한 컨테이너, Postgres 17)에서 기동에 약 17초, 유휴 메모리 약 220MiB, OOM 없음을 확인했습니다.
@@ -90,3 +105,29 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 - [ ] 슬립 후 첫 요청의 실제 콜드 스타트 시간 (5절 [확인 필요])
 - [ ] 3절 체크리스트의 무료 플랜 조건 (Render 슬립/시간 한도, Neon 용량/suspend, Vercel Hobby 약관)
 - [x] Render Build Filters(Included Paths `backend/**`, `content/**`)와 Vercel `BACKEND_URL`(Production and Preview) 설정 완료 (2026-12-09)
+
+## 7. M2 서술형 AI 채점 운영
+
+설계: `docs/superpowers/specs/2026-12-09-m2-ai-grading-design.md`. 서술형(ESSAY)만 Gemini로 루브릭 항목별 채점하고, 실패하면 자가 채점으로 자동 전환합니다.
+
+### 키 설정
+
+- Render 대시보드의 Environment에 `GEMINI_API_KEY`를 추가합니다(Google AI Studio에서 발급). 추가 후 서비스가 재시작되어야 반영됩니다.
+- 키가 없거나 비어 있으면 AI 경로는 항상 `unavailable`로 자가 채점 전환됩니다. 객관식·단답과 서술형 자가 채점은 키와 무관하게 동작합니다.
+- 무료 티어 입력은 Google의 서비스 개선에 쓰일 수 있습니다(공식 가격 페이지 기준). 그래서 프런트는 "답안이 외부 AI 서비스로 전송됩니다" 안내를 두고, 사용자가 AI 채점 버튼을 누를 때만 보냅니다. 서버는 답안을 DB·로그에 남기지 않습니다.
+- 모델별 무료 한도(분당/일일)는 AI Studio의 Rate Limit 페이지에서 확인합니다. 모델의 일일 한도가 `grading.quota.global-per-day`(기본 200)보다 작으면 이 값을 낮춥니다.
+
+### 한도 카운터
+
+- IP별·전체 한도는 서버 메모리에 있습니다. **재시작(재배포, 무료 플랜 슬립 후 기동)하면 초기화됩니다.** 인스턴스가 하나라는 전제입니다.
+- 날짜는 `grading.zone`(기본 `Asia/Seoul`) 기준으로 바뀝니다.
+- 한도 초과 시 오류 없이 `fallbackReason=quota`로 자가 채점 응답이 갑니다.
+
+### `trusted-proxy-hops` 실측 (배포 후 확인 필요)
+
+클라이언트 → Vercel → Render 경로에서 `X-Forwarded-For`가 몇 개의 값을 가지는지는 배포해서 확인해야 합니다. 기본값 1은 "오른쪽 1개(Vercel 쪽 프록시)를 건너뛰고 그 앞을 실제 클라이언트로 본다"는 가정입니다. 이 가정이 틀리면 IP 구분이 깨집니다.
+
+- hops가 실제보다 **작으면** 모든 사용자가 프록시 IP 하나를 공유해 전체 사용자가 IP당 10회를 나눠 쓰게 됩니다.
+- hops가 실제보다 **크면** 헤더 범위를 벗어나 Render가 본 직전 연결 IP로 대체되어 마찬가지로 공유됩니다.
+- 확인 방법(키 설정 후): 서로 다른 네트워크의 두 기기(예: Wi-Fi와 휴대폰 데이터)에서 서술형에 AI 채점을 요청합니다. 한 기기에서 10회를 쓴 뒤에도 다른 기기의 첫 요청이 AI로 채점되면 구분이 되는 것입니다. 한 기기에서 `X-Forwarded-For: 1.2.3.4` 같은 값을 위조해 보내도 11번째가 `quota`가 되어야 위조가 통하지 않는 것입니다.
+- 구분이 안 되면 `grading.quota.trusted-proxy-hops`(환경 변수 `GRADING_QUOTA_TRUSTED_PROXY_HOPS`)를 조정합니다.
