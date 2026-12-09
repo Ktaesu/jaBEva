@@ -15,9 +15,7 @@ reviews:
     enabled: true
     auto_incremental_review: true
     drafts: false
-    base_branches:
-      - "main"
-      - "dev"
+    # 기본 브랜치(dev)를 대상으로 하는 PR만 자동 리뷰한다. base_branches는 기본 브랜치 외 추가 대상이므로 비워 둔다.
   path_filters:
     - "!**/build/**"
     - "!**/node_modules/**"
