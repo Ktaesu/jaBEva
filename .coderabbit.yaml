@@ -1,0 +1,58 @@
+# CodeRabbit 설정 - jaBEva (Spring Boot backend + Next.js frontend)
+# 참고: https://docs.coderabbit.ai/guides/configuration-overview
+language: "ko-KR"
+early_access: false
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  high_level_summary_placeholder: "@coderabbitai summary"
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - "main"
+      - "dev"
+  path_filters:
+    - "!**/build/**"
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+    - "!**/.gradle/**"
+    - "!frontend/package-lock.json"
+  path_instructions:
+    - path: "backend/**/*.java"
+      instructions: |
+        Spring Boot 4 / JDK 25 / 패키지 `app.quiz` 기준으로 리뷰하세요.
+        - 생성자 주입을 사용하고 필드 주입(@Autowired 필드)은 지적하세요.
+        - 트랜잭션 경계(@Transactional)와 readOnly 사용의 적절성을 확인하세요.
+        - 예외 처리가 민감한 정보를 응답에 노출하지 않는지 확인하세요.
+        - 테스트는 Testcontainers 기반 통합 테스트 패턴을 따르는지 확인하세요.
+    - path: "backend/src/test/**"
+      instructions: |
+        테스트가 실제 동작을 검증하는지(assert 누락, 항상 통과하는 테스트) 확인하세요.
+    - path: "frontend/src/**/*.{ts,tsx}"
+      instructions: |
+        Next.js 16 App Router / React / TypeScript 기준으로 리뷰하세요.
+        - 서버/클라이언트 컴포넌트 경계('use client') 적절성을 확인하세요.
+        - `/api/*` 호출이 백엔드 rewrite 경로와 일치하는지 확인하세요.
+        - 접근성(alt, label, 키보드 조작)과 PWA 오프라인 동작에 영향이 있는지 확인하세요.
+    - path: "content/**"
+      instructions: |
+        문제 콘텐츠 파일입니다. 정답/해설의 기술적 정확성과 형식(RealContentValidationTest가 검증하는 스키마)을 확인하세요.
+  tools:
+    shellcheck:
+      enabled: true
+    ruff:
+      enabled: false
+    markdownlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+chat:
+  auto_reply: true
