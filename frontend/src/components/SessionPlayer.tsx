@@ -1,9 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import EssayCard, { type EssayOutcome } from "@/components/EssayCard";
 import QuestionCard from "@/components/QuestionCard";
 import ResultSummary, { type SummaryItem } from "@/components/ResultSummary";
-import { submitAnswer, type AnswerInput, type AnswerResult, type Question } from "@/lib/api";
+import {
+  submitAnswer,
+  submitEssay,
+  type AnswerInput,
+  type AnswerResult,
+  type EssayMode,
+  type Question,
+} from "@/lib/api";
 import type { RecordStore, WrongNote } from "@/lib/records";
 import { applyAnswer } from "@/lib/records/wrong-note";
 
@@ -48,25 +56,33 @@ export default function SessionPlayer({ mode, session, backHref, backLabel, onRe
     return result;
   }
 
-  async function handleNext() {
+  function handleSubmitEssay(text: string, gradeMode: EssayMode) {
+    return submitEssay(question.id, text, gradeMode);
+  }
+
+  function handleNext() {
     const result = lastResult.current;
     if (!result) return;
-    // Clear synchronously so a second click during the awaits below is a no-op.
+    // Clear synchronously so a second click during the awaits in complete() is a no-op.
     lastResult.current = null;
+    void complete({ score: result.correct ? 100 : 0, correct: result.correct, selfGraded: false });
+  }
+
+  async function complete(outcome: EssayOutcome) {
     const now = new Date().toISOString();
     try {
       await store.addAttempt({
         questionId: question.id,
-        score: result.correct ? 100 : 0,
-        correct: result.correct,
-        selfGraded: false,
+        score: outcome.score,
+        correct: outcome.correct,
+        selfGraded: outcome.selfGraded,
         answeredAt: now,
       });
     } catch {
       // persistence problems must not block the learning flow
     }
     try {
-      const note = applyAnswer(notes.get(question.id), result.correct, mode, now, question.id);
+      const note = applyAnswer(notes.get(question.id), outcome.correct, mode, now, question.id);
       if (note) {
         await store.saveWrongNote(note);
         notes.set(question.id, note);
@@ -76,7 +92,7 @@ export default function SessionPlayer({ mode, session, backHref, backLabel, onRe
     }
     setItems((prev) => [
       ...prev,
-      { questionId: question.id, body: question.body, correct: result.correct },
+      { questionId: question.id, body: question.body, correct: outcome.correct },
     ]);
     setIndex((i) => i + 1);
   }
@@ -86,13 +102,24 @@ export default function SessionPlayer({ mode, session, backHref, backLabel, onRe
       <p className="muted" aria-live="polite">
         {index + 1} / {questions.length}
       </p>
-      <QuestionCard
-        key={question.id}
-        question={question}
-        onSubmit={handleSubmit}
-        onNext={() => void handleNext()}
-        isLast={index === questions.length - 1}
-      />
+      {question.type === "ESSAY" ? (
+        <EssayCard
+          key={question.id}
+          question={question}
+          mode={mode}
+          onSubmit={handleSubmitEssay}
+          onComplete={(outcome) => void complete(outcome)}
+          isLast={index === questions.length - 1}
+        />
+      ) : (
+        <QuestionCard
+          key={question.id}
+          question={question}
+          onSubmit={handleSubmit}
+          onNext={handleNext}
+          isLast={index === questions.length - 1}
+        />
+      )}
     </>
   );
 }

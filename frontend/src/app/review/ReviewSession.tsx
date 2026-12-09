@@ -36,8 +36,7 @@ async function loadReview(): Promise<Review> {
   return {
     shown,
     session: {
-      // ESSAY cannot be answered in M1: it stays in the notebook but is not playable.
-      questions: buildSession(shown.filter((q) => q.type !== "ESSAY")),
+      questions: buildSession(shown),
       store,
       notes: new Map(wrongNotes.map((n) => [n.questionId, n])),
     },

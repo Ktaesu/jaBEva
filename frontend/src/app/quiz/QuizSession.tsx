@@ -10,14 +10,13 @@ import { getRecordStore } from "@/lib/records";
 import { buildSession } from "@/lib/session";
 import { useAsync } from "@/lib/use-async";
 
-type Playable = "BASIC" | "INTERMEDIATE";
+type Playable = "BASIC" | "INTERMEDIATE" | "ADVANCED";
 
 async function startSession(keywordId: string, level: Playable): Promise<Session> {
   const [raw, store] = await Promise.all([getQuestions(keywordId, level), getRecordStore()]);
   const { wrongNotes } = await store.load();
   return {
-    // ESSAY cannot be answered in M1 (backend answers 400), so never offer it.
-    questions: buildSession(raw.filter((q) => q.type !== "ESSAY")),
+    questions: buildSession(raw),
     store,
     notes: new Map(wrongNotes.map((n) => [n.questionId, n])),
   };
@@ -27,7 +26,7 @@ export default function QuizSession() {
   const search = useSearchParams();
   const keywordId = search.get("keyword");
   const level = search.get("level");
-  if (!keywordId || (level !== "BASIC" && level !== "INTERMEDIATE")) {
+  if (!keywordId || (level !== "BASIC" && level !== "INTERMEDIATE" && level !== "ADVANCED")) {
     return (
       <>
         <p className="error">잘못된 접근입니다.</p>
