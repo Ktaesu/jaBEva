@@ -36,7 +36,7 @@ async function healthOk(fetchFn: typeof fetch, timeoutMs: number): Promise<boole
 export async function waitForBackend(options: WaitForBackendOptions = {}): Promise<void> {
   const {
     fetchFn = (...args) => fetch(...args),
-    timeoutMs = 90_000,
+    timeoutMs = 150_000,
     intervalMs = 3_000,
     attemptTimeoutMs = 10_000,
   } = options;

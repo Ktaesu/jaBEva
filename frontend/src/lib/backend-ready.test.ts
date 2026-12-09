@@ -85,3 +85,27 @@ describe("waitForBackend body check", () => {
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("waitForBackend default timeout", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps trying for 150s (measured cold start was 116s) and then gives up", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("down"));
+    let settled = false;
+    const p = waitForBackend({ fetchFn });
+    const assertion = expect(p).rejects.toBeInstanceOf(BackendUnavailableError);
+    void p.catch(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(149_000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await assertion;
+  });
+});
