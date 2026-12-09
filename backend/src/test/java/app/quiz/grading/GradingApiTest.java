@@ -118,7 +118,7 @@ class GradingApiTest extends PostgresTestBase {
                     .andExpect(jsonPath("$.error").value("bad_request"))
                     .andExpect(jsonPath("$.message").isNotEmpty());
         }
-        answer(ESSAY_Q, "{\"text\":\"x\"}").andExpect(jsonPath("$.message").value("not supported in M1"));
+        answer(ESSAY_Q, "{\"text\":\"x\"}").andExpect(jsonPath("$.message").value("use /essay for essay questions"));
         for (String id : List.of(CHOICE_Q, SHORT_Q, ESSAY_Q)) {
             assertThat(stat(id)).containsExactly(0, 0);
         }
