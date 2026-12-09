@@ -61,3 +61,32 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 - **콜드 스타트**: 무료 인스턴스가 슬립 상태면 첫 요청에 30~60초가 걸릴 수 있습니다 [확인 필요: JVM 콜드 스타트는 더 길 수 있으므로 첫 배포 후 실측]. 앱은 이때 깨우는 중(wake-up) 화면을 보여줍니다.
 - **중복 인스턴스 기동**: 배포 중 Render 인스턴스 둘이 동시에 기동하면 한쪽이 시드 insert에서 충돌해 실패 후 재시작될 수 있습니다. 알려진 현상이며 무해합니다(재시작 후 정상).
 - **콘텐츠 갱신**: `content/` 변경이 main에 반영되면 경로 필터에 의해 Render가 재배포되고, 기동 시 시드가 갱신됩니다.
+
+## 6. 배포 결과 (2026-12-09, main `7d29bfd` 기준 M1)
+
+| 대상 | 값 |
+|---|---|
+| 프론트엔드 (Vercel Hobby) | https://jabeva-frontend.vercel.app (프로젝트명 `jabeva-frontend`, Root Directory `frontend`) |
+| 백엔드 (Render Free, Singapore) | https://jabeva-backend.onrender.com (서비스명 `jaBEva-backend`, Docker, Dockerfile `backend/Dockerfile`) |
+| DB (Neon Free, Singapore) | 프로젝트 `jaBEva`, DB `neondb`, 브랜치 `production`, PostgreSQL 18.7 |
+
+검증 결과:
+
+- 백엔드 첫 배포: 빌드 포함 3분 21초, `Started QuizApplication in 104.098 seconds` (무료 플랜 0.1 CPU. 로컬 검증의 약 17초보다 훨씬 느림).
+- Flyway 마이그레이션 1건 적용, 기동 시 콘텐츠 시드 `inserted=20`.
+- `/api/health` 200, `/api/categories`에 인증/인가 카테고리와 키워드(JWT, 세션 vs 토큰 인증) 정상 응답.
+- Vercel 공개 주소의 `/api/health`, `/api/categories`가 Render로 프록시되어 동일하게 응답 (`BACKEND_URL` 반영 확인).
+
+실제 설정에서 알게 된 점:
+
+- Neon: JDBC에는 풀러가 아닌 direct 호스트(`-pooler` 없음)를 사용했고, Flyway 마이그레이션이 문제없이 적용됨. `channel_binding=require`는 JDBC URL에 넣지 않고 `sslmode=require`만 사용.
+- Render: 서비스 포트는 `PORT`(10000)가 주입되어 `server.port=${PORT:8080}`로 매핑됨. 기동 중 "No open ports detected" 로그가 잠시 보이지만 기동이 끝나면 정상 (JVM 기동이 오래 걸려서 나타남).
+- Vercel: 프로젝트 이름은 소문자만 허용 (`jaBEva`는 에러, `jabeva-frontend`로 생성). 첫 배포 때 이메일 6자리 코드로 본인 확인이 필요했음. 개별 배포 URL은 Vercel 인증 보호로 302가 나오며, 공개 접속은 프로덕션 도메인을 사용.
+- 비밀번호 등 비밀 값은 각 서비스의 환경 변수에만 있고 저장소에는 없음.
+
+아직 확인하지 않은 것:
+
+- [x] 모바일 PWA 설치와 초급 문제 풀이 (4절 5단계): 홈 화면 설치와 문제 풀이 정상 동작 확인 (2026-12-09)
+- [ ] 슬립 후 첫 요청의 실제 콜드 스타트 시간 (5절 [확인 필요])
+- [ ] 3절 체크리스트의 무료 플랜 조건 (Render 슬립/시간 한도, Neon 용량/suspend, Vercel Hobby 약관)
+- [x] Render Build Filters(Included Paths `backend/**`, `content/**`)와 Vercel `BACKEND_URL`(Production and Preview) 설정 완료 (2026-12-09)
