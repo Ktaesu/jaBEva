@@ -5,7 +5,11 @@ import type { AnswerResult, Question } from "@/lib/api";
 import { MemoryRecordStore } from "@/lib/records";
 import type { RecordStore, WrongNote } from "@/lib/records";
 
-const api = vi.hoisted(() => ({ getQuestionsBatch: vi.fn(), submitAnswer: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getQuestionsBatch: vi.fn(),
+  submitAnswer: vi.fn(),
+  submitEssay: vi.fn(),
+}));
 const records = vi.hoisted(() => ({ getRecordStore: vi.fn() }));
 
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), ...api }));
@@ -79,13 +83,65 @@ describe("ReviewSession", () => {
     expect(api.getQuestionsBatch.mock.calls.map(([ids]) => ids.length)).toEqual([100, 100, 50]);
   });
 
-  it("keeps ESSAY notes listed but not playable", async () => {
+  async function selfGradeEssay(user: ReturnType<typeof userEvent.setup>, boxes: RegExp[]) {
+    api.submitEssay.mockResolvedValue({
+      mode: "SELF",
+      passScore: 70,
+      items: [
+        { point: "분리 이유", weight: 60 },
+        { point: "회전", weight: 40 },
+      ],
+      modelAnswer: "모범답안",
+      explanation: "해설",
+    });
+    await user.type(await screen.findByRole("textbox", { name: "답안 입력" }), "내 답안");
+    await user.click(screen.getByRole("button", { name: "자가 채점" }));
+    for (const name of boxes) await user.click(await screen.findByRole("checkbox", { name }));
+    await user.click(screen.getByRole("button", { name: "채점 완료" }));
+    await user.click(screen.getByRole("button", { name: "결과 보기" }));
+  }
+
+  it("lists ESSAY notes and makes them playable with self-grading as the primary action", async () => {
     await seeded([note("e1")]);
     api.getQuestionsBatch.mockResolvedValue([essay]);
+    const user = userEvent.setup();
     render(<ReviewSession />);
     expect(await screen.findByText("틀린 문제 1개")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "풀기" })).not.toBeInTheDocument();
-    expect(screen.getByText("지금 풀 수 있는 문제가 없습니다")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "풀기" }));
+    expect(await screen.findByRole("button", { name: "자가 채점" })).toHaveClass("primary");
+    expect(screen.getByRole("button", { name: "AI 채점" })).not.toHaveClass("primary");
+  });
+
+  it("resolves an ESSAY note after two self-graded reviews at or above the pass score", async () => {
+    const store = await seeded([note("e1")]);
+    api.getQuestionsBatch.mockResolvedValue([essay]);
+    const user = userEvent.setup();
+    render(<ReviewSession />);
+    await user.click(await screen.findByRole("button", { name: "풀기" }));
+    await selfGradeEssay(user, [/분리 이유/, /회전/]);
+    await screen.findByText("100점 (1/1)");
+    expect((await store.load()).wrongNotes[0].correctStreak).toBe(1);
+    await user.click(screen.getByRole("button", { name: "다시 풀기" }));
+    await selfGradeEssay(user, [/분리 이유/, /회전/]);
+    await screen.findByText("100점 (1/1)");
+    const saved = await store.load();
+    expect(saved.wrongNotes[0].resolvedAt).toBeDefined();
+    expect(saved.attempts).toHaveLength(2);
+    expect(saved.attempts[0]).toMatchObject({ questionId: "e1", score: 100, correct: true, selfGraded: true });
+  });
+
+  it("does not count an ESSAY below the pass score toward the streak", async () => {
+    const store = await seeded([note("e1", { correctStreak: 1 })]);
+    api.getQuestionsBatch.mockResolvedValue([essay]);
+    const user = userEvent.setup();
+    render(<ReviewSession />);
+    await user.click(await screen.findByRole("button", { name: "풀기" }));
+    await selfGradeEssay(user, [/분리 이유/]);
+    await screen.findByText("0점 (0/1)");
+    const saved = await store.load();
+    expect(saved.wrongNotes[0]).toMatchObject({ correctStreak: 0 });
+    expect(saved.wrongNotes[0].resolvedAt).toBeUndefined();
+    expect(saved.attempts[0]).toMatchObject({ score: 60, correct: false, selfGraded: true });
   });
 
   it("shows the banner on a non-persistent store", async () => {
