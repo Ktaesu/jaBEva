@@ -37,6 +37,20 @@ public final class Dtos {
                                List<String> acceptedAnswers) {
     }
 
+    public enum EssayMode { AI, SELF }
+
+    public record EssayRequest(String text, EssayMode mode) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RubricItemResult(String point, int weight, Integer score, String comment) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record EssayResult(EssayMode mode, String fallbackReason, Integer score, Boolean correct, int passScore,
+                              List<RubricItemResult> items, String modelAnswer, String explanation) {
+    }
+
     public record ErrorBody(String error, String message) {
     }
 }

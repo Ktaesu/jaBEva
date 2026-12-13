@@ -27,6 +27,15 @@ npm test
 npm run build && npm run start   # BACKEND_URL은 빌드 시점에 읽힘 (frontend/.env.example 참고)
 ```
 
+서술형 AI 채점(M2)을 로컬에서 쓰려면 `backend/.env`를 만듭니다. 키가 없어도 앱은 정상 동작하고, AI 채점 요청은 자가 채점으로 전환됩니다.
+
+```bash
+cd backend
+cp .env.example .env   # GEMINI_API_KEY= 뒤에 Google AI Studio에서 발급한 키를 적는다
+```
+
+`.env`는 gitignore 대상이라 커밋되지 않습니다(`.env.example`만 커밋). 8080/5432 포트를 다른 서비스가 쓰고 있으면 백엔드는 `PORT=8081`, DB는 다른 포트로 띄웁니다.
+
 ## 라이선스
 
 - 코드: [MIT](LICENSE)

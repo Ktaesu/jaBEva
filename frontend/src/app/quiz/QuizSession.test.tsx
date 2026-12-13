@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AnswerResult, Question } from "@/lib/api";
+import type { AnswerResult, EssayResult, Question } from "@/lib/api";
 import type { RecordStore, WrongNote } from "@/lib/records";
 
-const api = vi.hoisted(() => ({ getQuestions: vi.fn(), submitAnswer: vi.fn() }));
+const api = vi.hoisted(() => ({ getQuestions: vi.fn(), submitAnswer: vi.fn(), submitEssay: vi.fn() }));
 const records = vi.hoisted(() => ({ getRecordStore: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
@@ -142,25 +142,93 @@ describe("QuizSession", () => {
     expect(await screen.findByText(/저장되지 않습니다/)).toBeInTheDocument();
   });
 
-  it("filters out ESSAY questions and explains when none are left", async () => {
-    fakeStore();
-    api.getQuestions.mockResolvedValue([
-      { id: "e1", level: "BASIC", type: "ESSAY", body: "서술형", choices: null },
-    ]);
+  const essayQ: Question = { id: "e1", level: "ADVANCED", type: "ESSAY", body: "서술형", choices: null };
+
+  function essayResult(overrides: Partial<EssayResult> = {}): EssayResult {
+    return {
+      mode: "SELF",
+      passScore: 70,
+      items: [
+        { point: "분리 이유", weight: 60 },
+        { point: "회전", weight: 40 },
+      ],
+      modelAnswer: "모범답안",
+      explanation: "해설",
+      ...overrides,
+    };
+  }
+
+  async function selfGradeAll(user: ReturnType<typeof userEvent.setup>, boxes: RegExp[]) {
+    await user.type(await screen.findByRole("textbox", { name: "답안 입력" }), "내 답안");
+    await user.click(screen.getByRole("button", { name: "자가 채점" }));
+    for (const name of boxes) await user.click(await screen.findByRole("checkbox", { name }));
+    await user.click(screen.getByRole("button", { name: "채점 완료" }));
+    await user.click(screen.getByRole("button", { name: "결과 보기" }));
+  }
+
+  it("plays an ESSAY question: self-grading saves a selfGraded attempt with the score", async () => {
+    const store = fakeStore();
+    api.getQuestions.mockResolvedValue([essayQ]);
+    api.submitEssay.mockResolvedValue(essayResult());
+    const user = userEvent.setup();
     render(<QuizSession />);
-    expect(await screen.findByText("풀 수 있는 문제가 없습니다")).toBeInTheDocument();
-    expect(screen.queryByText("서술형")).not.toBeInTheDocument();
+    await selfGradeAll(user, [/분리 이유/, /회전/]);
+    await screen.findByText("100점 (1/1)");
+    expect(api.submitEssay).toHaveBeenCalledWith("e1", "내 답안", "SELF");
+    expect(store.addAttempt).toHaveBeenCalledTimes(1);
+    expect(store.addAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ questionId: "e1", score: 100, correct: true, selfGraded: true }),
+    );
+    expect(store.saveWrongNote).not.toHaveBeenCalled();
   });
 
-  it("skips ESSAY but plays the remaining questions", async () => {
-    fakeStore();
-    api.getQuestions.mockResolvedValue([
-      { id: "e1", level: "BASIC", type: "ESSAY", body: "서술형", choices: null },
-      q1,
-    ]);
+  it("adds an ESSAY below the pass score to the wrong notes in learn mode", async () => {
+    const store = fakeStore();
+    api.getQuestions.mockResolvedValue([essayQ]);
+    api.submitEssay.mockResolvedValue(essayResult());
+    const user = userEvent.setup();
     render(<QuizSession />);
-    expect(await screen.findByText("첫 문제")).toBeInTheDocument();
-    expect(screen.getByText("1 / 1")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("서술형")).not.toBeInTheDocument());
+    await selfGradeAll(user, [/회전/]);
+    await screen.findByText("0점 (0/1)");
+    expect(store.addAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ questionId: "e1", score: 40, correct: false, selfGraded: true }),
+    );
+    expect(store.saveWrongNote).toHaveBeenCalledWith(
+      expect.objectContaining({ questionId: "e1", correctStreak: 0 }),
+    );
+  });
+
+  it("stores an AI-graded ESSAY with selfGraded false and the server total", async () => {
+    const store = fakeStore();
+    api.getQuestions.mockResolvedValue([essayQ]);
+    api.submitEssay.mockResolvedValue(
+      essayResult({
+        mode: "AI",
+        score: 75,
+        correct: true,
+        items: [
+          { point: "분리 이유", weight: 60, score: 55, comment: "좋음" },
+          { point: "회전", weight: 40, score: 20, comment: "부족" },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    render(<QuizSession />);
+    await user.type(await screen.findByRole("textbox", { name: "답안 입력" }), "내 답안");
+    await user.click(screen.getByRole("button", { name: "AI 채점" }));
+    await user.click(await screen.findByRole("button", { name: "결과 보기" }));
+    await screen.findByText("100점 (1/1)");
+    expect(store.addAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ questionId: "e1", score: 75, correct: true, selfGraded: false }),
+    );
+  });
+
+  it("mixes ESSAY with other questions in one session", async () => {
+    fakeStore();
+    api.getQuestions.mockResolvedValue([essayQ, q1]);
+    render(<QuizSession />);
+    expect(await screen.findByText("1 / 2")).toBeInTheDocument();
+    // whichever question comes first, the player renders the matching card type
+    expect(screen.queryByRole("textbox", { name: "답안 입력" }) ?? screen.queryByRole("radiogroup")).not.toBeNull();
   });
 });

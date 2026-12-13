@@ -35,7 +35,7 @@ public class GradingService {
         AnswerResult result = switch (q.getType()) {
             case CHOICE -> gradeChoice(q, request);
             case SHORT -> gradeShort(q, request);
-            case ESSAY -> throw badRequest("not supported in M1");
+            case ESSAY -> throw badRequest("use /essay for essay questions");
         };
 
         // Atomic increment in the same transaction; no read-modify-write.

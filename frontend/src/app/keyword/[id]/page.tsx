@@ -9,9 +9,10 @@ import { getRecordStore } from "@/lib/records";
 import { hasAttemptFor } from "@/lib/session";
 import { useAsync } from "@/lib/use-async";
 
-const PLAYABLE: { level: Exclude<Level, "ADVANCED">; label: string }[] = [
+const PLAYABLE: { level: Level; label: string }[] = [
   { level: "BASIC", label: "초급" },
   { level: "INTERMEDIATE", label: "중급" },
+  { level: "ADVANCED", label: "고급 (서술형)" },
 ];
 
 async function loadKeywordScreen(id: string) {
@@ -71,12 +72,6 @@ export default function KeywordPage() {
             )}
           </li>
         ))}
-        <li>
-          <button type="button" className="level-btn disabled" disabled>
-            <span>고급</span>
-            <span className="badge">곧 제공</span>
-          </button>
-        </li>
       </ul>
     </>
   );

@@ -4,8 +4,12 @@ import app.quiz.api.ApiExceptionHandler.ApiException;
 import app.quiz.api.Dtos.AnswerRequest;
 import app.quiz.api.Dtos.AnswerResult;
 import app.quiz.api.Dtos.BatchRequest;
+import app.quiz.api.Dtos.EssayRequest;
+import app.quiz.api.Dtos.EssayResult;
 import app.quiz.api.Dtos.QuestionDto;
+import app.quiz.grading.EssayGradingService;
 import app.quiz.grading.GradingService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,14 +28,27 @@ public class QuestionController {
 
     private final GradingService grading;
 
-    public QuestionController(CatalogService service, GradingService grading) {
+    private final EssayGradingService essays;
+
+    private final ClientIpResolver clientIp;
+
+    public QuestionController(CatalogService service, GradingService grading, EssayGradingService essays,
+                              ClientIpResolver clientIp) {
         this.service = service;
         this.grading = grading;
+        this.essays = essays;
+        this.clientIp = clientIp;
     }
 
     @PostMapping("/{id}/answer")
     public AnswerResult answer(@PathVariable String id, @RequestBody AnswerRequest request) {
         return grading.grade(id, request);
+    }
+
+    @PostMapping("/{id}/essay")
+    public EssayResult essay(@PathVariable String id, @RequestBody EssayRequest request,
+                             HttpServletRequest http) {
+        return essays.grade(id, request, clientIp.resolve(http));
     }
 
     @PostMapping("/batch")

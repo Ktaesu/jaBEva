@@ -93,3 +93,27 @@ export const getQuestionsBatch = (ids: string[]) =>
 
 export const submitAnswer = (id: string, answer: AnswerInput) =>
   postJson<AnswerResult>(`/api/questions/${encodeURIComponent(id)}/answer`, answer);
+
+export type EssayMode = "AI" | "SELF";
+export type FallbackReason = "quota" | "timeout" | "error" | "invalid" | "unavailable";
+
+export interface EssayItemResult {
+  point: string;
+  weight: number;
+  score?: number;
+  comment?: string;
+}
+
+export interface EssayResult {
+  mode: EssayMode;
+  fallbackReason?: FallbackReason;
+  score?: number;
+  correct?: boolean;
+  passScore: number;
+  items: EssayItemResult[];
+  modelAnswer: string;
+  explanation: string;
+}
+
+export const submitEssay = (id: string, text: string, mode: EssayMode) =>
+  postJson<EssayResult>(`/api/questions/${encodeURIComponent(id)}/essay`, { text, mode });
