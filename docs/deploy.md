@@ -36,6 +36,7 @@ M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙�
 | `grading.quota.per-ip-per-day` | 10 | IP별 하루 AI 채점 횟수 |
 | `grading.quota.global-per-day` | 350 | 서비스 전체 하루 AI 채점 횟수 |
 | `grading.quota.trusted-proxy-hops` | 1 | `X-Forwarded-For` 오른쪽에서 건너뛸 신뢰 프록시 수 (7절 참고) |
+| `grading.quota.client-ip-header` | (빈 값) | 신뢰하는 엣지 프록시가 매 요청 덮어쓰는 클라이언트 IP 헤더 이름. 설정하면 `X-Forwarded-For`보다 우선한다. Vercel 경유 배포는 `x-vercel-forwarded-for` (7절 참고) |
 | `grading.gemini.model` | `gemini-3.5-flash-lite` | 사용할 Gemini 모델 |
 | `grading.gemini.base-url` | `https://generativelanguage.googleapis.com/v1beta` | API 기준 주소 |
 
@@ -123,11 +124,12 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 - 날짜는 `grading.zone`(기본 `Asia/Seoul`) 기준으로 바뀝니다.
 - 한도 초과 시 오류 없이 `fallbackReason=quota`로 자가 채점 응답이 갑니다.
 
-### `trusted-proxy-hops` 실측 (배포 후 확인 필요)
+### `trusted-proxy-hops` 실측 결과 (2026-12-14)
 
-클라이언트 → Vercel → Render 경로에서 `X-Forwarded-For`가 몇 개의 값을 가지는지는 배포해서 확인해야 합니다. 기본값 1은 "오른쪽 1개(Vercel 쪽 프록시)를 건너뛰고 그 앞을 실제 클라이언트로 본다"는 가정입니다. 이 가정이 틀리면 IP 구분이 깨집니다.
+Vercel 주소(`/api/*` rewrite)로 실측했습니다.
 
-- hops가 실제보다 **작으면** 모든 사용자가 프록시 IP 하나를 공유해 전체 사용자가 IP당 10회를 나눠 쓰게 됩니다.
-- hops가 실제보다 **크면** 헤더 범위를 벗어나 Render가 본 직전 연결 IP로 대체되어 마찬가지로 공유됩니다.
-- 확인 방법(키 설정 후): 서로 다른 네트워크의 두 기기(예: Wi-Fi와 휴대폰 데이터)에서 서술형에 AI 채점을 요청합니다. 한 기기에서 10회를 쓴 뒤에도 다른 기기의 첫 요청이 AI로 채점되면 구분이 되는 것입니다. 한 기기에서 `X-Forwarded-For: 1.2.3.4` 같은 값을 위조해 보내도 11번째가 `quota`가 되어야 위조가 통하지 않는 것입니다.
-- 구분이 안 되면 `grading.quota.trusted-proxy-hops`(환경 변수 `GRADING_QUOTA_TRUSTED_PROXY_HOPS`)를 조정합니다.
+- 정상 요청: 이 컴퓨터가 한도(IP당 10회)를 다 쓴 뒤에도 휴대폰 모바일 데이터의 첫 요청은 AI로 채점되었습니다. 즉 `trusted-proxy-hops=1`에서 사용자별 IP가 구분됩니다.
+- 한도 초과: 같은 IP의 11번째 요청은 `fallbackReason=quota`로 응답했습니다. 한도를 채운 요청은 AI 응답이 형식 검증에 실패해 자가 채점으로 전환된 건도 1회로 계산됩니다.
+- **알려진 한계:** 클라이언트가 `X-Forwarded-For: a, b`처럼 쉼표로 이어 붙인 값을 보내면 Vercel이 그대로 전달하고 Render가 자기 쪽 주소를 덧붙이므로, `hops=1`이 클라이언트가 넣은 마지막 값(`b`)을 IP로 고릅니다. 값을 바꿔 가며 IP당 한도를 우회할 수 있습니다. `hops`를 바꿔도 해결되지 않습니다.
+- **완화:** `grading.quota.client-ip-header=x-vercel-forwarded-for`(환경 변수 `GRADING_QUOTA_CLIENT_IP_HEADER`)를 설정하면 Vercel이 덮어쓰는 헤더의 첫 값을 IP로 씁니다. 다만 Render 주소로 직접 요청하는 사람은 이 헤더도 위조할 수 있습니다. 그 경우에도 **전체 하루 상한(`global-per-day`)이 Gemini 호출 총량과 비용을 막습니다.** 우회가 가능하다는 것은 한 사용자가 전체 한도를 혼자 쓸 수 있다는 뜻이며, 그동안 다른 사용자는 자가 채점으로 전환됩니다.
+- 이 설정이 실제로 적용되는지는 배포 후 위조 헤더(`X-Forwarded-For: a, b`)를 값만 바꿔 반복해서 보내 `quota`가 유지되는지로 확인합니다.
