@@ -37,8 +37,8 @@ public class GeminiGradingProvider implements GradingProvider {
     private final String model;
 
     @Autowired
-    public GeminiGradingProvider(GradingProperties props, RestClient.Builder builder) {
-        this(props, buildClient(props, builder));
+    public GeminiGradingProvider(GradingProperties props) {
+        this(props, buildClient(props));
     }
 
     GeminiGradingProvider(GradingProperties props, RestClient client) {
@@ -47,12 +47,12 @@ public class GeminiGradingProvider implements GradingProvider {
         this.model = props.gemini().model();
     }
 
-    private static RestClient buildClient(GradingProperties props, RestClient.Builder builder) {
+    private static RestClient buildClient(GradingProperties props) {
         Duration timeout = Duration.ofSeconds(props.timeoutSeconds());
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(timeout).build());
         factory.setReadTimeout(timeout);
-        return builder.clone().baseUrl(props.gemini().baseUrl()).requestFactory(factory).build();
+        return RestClient.builder().baseUrl(props.gemini().baseUrl()).requestFactory(factory).build();
     }
 
     @Override
