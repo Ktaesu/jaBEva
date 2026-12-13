@@ -15,13 +15,13 @@ public record GradingProperties(
 
     public record Quota(
             @DefaultValue("10") int perIpPerDay,
-            @DefaultValue("200") int globalPerDay,
+            @DefaultValue("350") int globalPerDay,
             @DefaultValue("1") int trustedProxyHops) {
     }
 
     public record Gemini(
             @DefaultValue("") String apiKey,
-            @DefaultValue("gemini-2.5-flash-lite") String model,
+            @DefaultValue("gemini-3.5-flash-lite") String model,
             @DefaultValue("https://generativelanguage.googleapis.com/v1beta") String baseUrl) {
 
         /** Never print the key. */
