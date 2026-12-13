@@ -34,9 +34,9 @@ M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙�
 | `grading.timeout-seconds` | 20 | AI 호출 연결·읽기 타임아웃(초과 시 자가 채점 전환) |
 | `grading.zone` | `Asia/Seoul` | 한도 카운터가 날짜 변경을 판단하는 시간대 |
 | `grading.quota.per-ip-per-day` | 10 | IP별 하루 AI 채점 횟수 |
-| `grading.quota.global-per-day` | 200 | 서비스 전체 하루 AI 채점 횟수 |
+| `grading.quota.global-per-day` | 350 | 서비스 전체 하루 AI 채점 횟수 |
 | `grading.quota.trusted-proxy-hops` | 1 | `X-Forwarded-For` 오른쪽에서 건너뛸 신뢰 프록시 수 (7절 참고) |
-| `grading.gemini.model` | `gemini-2.5-flash-lite` | 사용할 Gemini 모델 |
+| `grading.gemini.model` | `gemini-3.5-flash-lite` | 사용할 Gemini 모델 |
 | `grading.gemini.base-url` | `https://generativelanguage.googleapis.com/v1beta` | API 기준 주소 |
 
 JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k`)로 설정되어 있습니다.
@@ -115,7 +115,7 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 - Render 대시보드의 Environment에 `GEMINI_API_KEY`를 추가합니다(Google AI Studio에서 발급). 추가 후 서비스가 재시작되어야 반영됩니다.
 - 키가 없거나 비어 있으면 AI 경로는 항상 `unavailable`로 자가 채점 전환됩니다. 객관식·단답과 서술형 자가 채점은 키와 무관하게 동작합니다.
 - 무료 티어 입력은 Google의 서비스 개선에 쓰일 수 있습니다(공식 가격 페이지 기준). 그래서 프런트는 "답안이 외부 AI 서비스로 전송됩니다" 안내를 두고, 사용자가 AI 채점 버튼을 누를 때만 보냅니다. 서버는 답안을 DB·로그에 남기지 않습니다.
-- 모델별 무료 한도(분당/일일)는 AI Studio의 Rate Limit 페이지에서 확인합니다. 모델의 일일 한도가 `grading.quota.global-per-day`(기본 200)보다 작으면 이 값을 낮춥니다.
+- 모델별 무료 한도(분당/일일)는 AI Studio의 Rate Limit 페이지에서 확인합니다. 2026-12-10 확인: `gemini-3.5-flash-lite` 무료 RPM 15 / TPM 250K / RPD 500(`gemini-2.5-flash-lite`는 RPM 10 / RPD 20). 기본 `grading.quota.global-per-day`(350)는 RPD의 약 70%입니다. 모델을 바꾸거나 한도가 줄면 이 값을 RPD의 70~80% 이하로 낮춥니다.
 
 ### 한도 카운터
 
