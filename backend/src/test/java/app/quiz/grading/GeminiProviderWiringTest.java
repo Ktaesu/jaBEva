@@ -13,8 +13,12 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = "grading.gemini.api-key=test-key")
 class GeminiProviderWiringTest extends PostgresTestBase {
 
+    private final ApplicationContext context;
+
     @Autowired
-    ApplicationContext context;
+    GeminiProviderWiringTest(ApplicationContext context) {
+        this.context = context;
+    }
 
     @Test
     void geminiProviderBeanExistsWhenKeyIsSet() {
