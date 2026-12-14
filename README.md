@@ -24,7 +24,7 @@ cd backend
 cd frontend
 npm ci
 npm test
-npm run build && npm run start   # BACKEND_URL은 빌드 시점에 읽힘 (frontend/.env.example 참고)
+npm run build && npm run start   # BACKEND_URL은 src/proxy.ts가 요청 시점에 읽음 (frontend/.env.example 참고)
 ```
 
 서술형 AI 채점(M2)을 로컬에서 쓰려면 `backend/.env`를 만듭니다. 키가 없어도 앱은 정상 동작하고, AI 채점 요청은 자가 채점으로 전환됩니다.

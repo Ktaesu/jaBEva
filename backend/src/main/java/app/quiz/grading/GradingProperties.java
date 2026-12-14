@@ -17,7 +17,16 @@ public record GradingProperties(
             @DefaultValue("10") int perIpPerDay,
             @DefaultValue("350") int globalPerDay,
             @DefaultValue("1") int trustedProxyHops,
-            @DefaultValue("") String clientIpHeader) {
+            @DefaultValue("") String clientIpHeader,
+            @DefaultValue("") String edgeSecret) {
+
+        /** Never print the secret. */
+        @Override
+        public String toString() {
+            return "Quota[perIpPerDay=" + perIpPerDay + ", globalPerDay=" + globalPerDay
+                    + ", trustedProxyHops=" + trustedProxyHops + ", clientIpHeader=" + clientIpHeader
+                    + ", edgeSecret=" + (edgeSecret.isEmpty() ? "<unset>" : "<set>") + "]";
+        }
     }
 
     public record Gemini(
