@@ -8,7 +8,7 @@
 모바일 브라우저(PWA) -> Vercel (Next.js, /api/* rewrite) -> Render (Spring Boot, Docker) -> Neon (PostgreSQL)
 ```
 
-- 프론트엔드: Vercel. `/api/*` 요청을 `BACKEND_URL`로 rewrite 합니다.
+- 프론트엔드: Vercel. `frontend/src/proxy.ts`가 `/api/*` 요청을 `BACKEND_URL`로 rewrite 하면서 `X-Edge-Secret` 헤더를 붙입니다.
 - 백엔드: Render Web Service(Docker). 기동 시 이미지에 포함된 `content/`를 읽어 DB에 시드합니다.
 - DB: Neon PostgreSQL. 스키마는 Flyway가 기동 시 적용합니다.
 - CI: GitHub Actions(`.github/workflows/ci.yml`)가 테스트/린트/빌드만 수행합니다. 배포는 Render/Vercel의 GitHub 연동이 담당합니다.
@@ -23,7 +23,9 @@
 | 백엔드 | `CONTENT_ROOT` | 이미지 안에서 `/app/content`로 이미 설정됨. 보통 건드리지 않음 |
 | 백엔드 | `PORT` | Render가 주입. `application.properties`의 `server.port=${PORT:8080}`로 매핑 (기본 8080) |
 | 백엔드 | `GEMINI_API_KEY` | (M2, 선택) Gemini API 키. **비우거나 설정하지 않으면** 앱은 정상 기동하고 AI 채점 요청은 자가 채점으로 전환됨(`unavailable`). 저장소 커밋·로그 출력 금지 |
-| 프론트엔드 | `BACKEND_URL` | Render 서비스 URL (예: `https://<service>.onrender.com`). **빌드 시점** 변수: rewrite가 빌드 결과에 고정되므로 변경 후 재배포(재빌드) 필요 |
+| 프론트엔드 | `BACKEND_URL` | Render 서비스 URL (예: `https://<service>.onrender.com`). `proxy.ts`가 요청 시점에 읽음. 값을 바꾼 뒤에는 재배포해야 반영됨 |
+| 프론트엔드 | `EDGE_SHARED_SECRET` | (M2, 권장) 백엔드 `GRADING_QUOTA_EDGE_SECRET`과 **같은 값**. 길고 무작위인 문자열. 서버 전용이므로 `NEXT_PUBLIC_` 접두사를 붙이지 않음. Production과 Preview 모두 설정 (7절 참고) |
+| 백엔드 | `GRADING_QUOTA_EDGE_SECRET` | (M2, 권장) 프론트 `EDGE_SHARED_SECRET`과 같은 값. 설정하면 `X-Edge-Secret`이 맞는 요청에서만 클라이언트 IP 헤더를 믿음 |
 
 M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙대로 `GRADING_PASS_SCORE`, `GRADING_QUOTA_PER_IP_PER_DAY`처럼 쓴다):
 
@@ -37,6 +39,7 @@ M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙�
 | `grading.quota.global-per-day` | 350 | 서비스 전체 하루 AI 채점 횟수 |
 | `grading.quota.trusted-proxy-hops` | 1 | `X-Forwarded-For` 오른쪽에서 건너뛸 신뢰 프록시 수 (7절 참고) |
 | `grading.quota.client-ip-header` | (빈 값) | 신뢰하는 엣지 프록시가 매 요청 덮어쓰는 클라이언트 IP 헤더 이름. 설정하면 `X-Forwarded-For`보다 우선한다. Vercel 경유 배포는 `x-vercel-forwarded-for` (7절 참고) |
+| `grading.quota.edge-secret` | (빈 값) | 설정하면 `X-Edge-Secret`이 이 값과 같은 요청에서만 `client-ip-header`를 믿는다. 아니면(직접 호출, 값 불일치) 접속 주소로 집계한다 (7절 참고) |
 | `grading.gemini.model` | `gemini-3.5-flash-lite` | 사용할 Gemini 모델 |
 | `grading.gemini.base-url` | `https://generativelanguage.googleapis.com/v1beta` | API 기준 주소 |
 
@@ -66,7 +69,7 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
    - 배포 후 `https://<service>.onrender.com/api/health`가 200인지, `/api/categories`에 콘텐츠가 나오는지 확인합니다.
 4. **Vercel** (Add New Project, 같은 저장소):
    - Root Directory: `frontend`
-   - Environment Variable: `BACKEND_URL` = Render 서비스 URL (빌드 시점 변수이므로 첫 배포 전에 설정). Production뿐 아니라 **Preview** 환경에도 같은 변수를 설정해야 합니다(없으면 Preview 배포가 localhost로 rewrite 됨).
+   - Environment Variable: `BACKEND_URL` = Render 서비스 URL (첫 배포 전에 설정). Production뿐 아니라 **Preview** 환경에도 같은 변수를 설정해야 합니다(없으면 Preview 배포가 localhost로 rewrite 됨). 서술형 AI 채점을 쓰면 `EDGE_SHARED_SECRET`도 같은 두 환경에 설정합니다(7절).
    - 배포 후 사이트에서 `/api/health`가 프록시되어 200인지 확인합니다.
 5. **PWA 설치 확인(모바일)**: 모바일 브라우저로 Vercel URL에 접속해 홈 화면에 추가하고, 초급 문제 풀이가 되는지 확인합니다.
    - Android Chrome: 메뉴 > 앱 설치 / 홈 화면에 추가
@@ -113,7 +116,7 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 
 ### 키 설정
 
-- Render 대시보드의 Environment에 `GEMINI_API_KEY`를 추가합니다(Google AI Studio에서 발급). 추가 후 서비스가 재시작되어야 반영됩니다.
+- Render 대시보드의 Environment에 `GEMINI_API_KEY`를 추가합니다(Google AI Studio에서 발급, 2026-12 기준 신용카드 입력 없이 발급됨). 추가 후 서비스가 재시작되어야 반영됩니다.
 - 키가 없거나 비어 있으면 AI 경로는 항상 `unavailable`로 자가 채점 전환됩니다. 객관식·단답과 서술형 자가 채점은 키와 무관하게 동작합니다.
 - 무료 티어 입력은 Google의 서비스 개선에 쓰일 수 있습니다(공식 가격 페이지 기준). 그래서 프런트는 "답안이 외부 AI 서비스로 전송됩니다" 안내를 두고, 사용자가 AI 채점 버튼을 누를 때만 보냅니다. 서버는 답안을 DB·로그에 남기지 않습니다.
 - 모델별 무료 한도(분당/일일)는 AI Studio의 Rate Limit 페이지에서 확인합니다. 2026-12-10 확인: `gemini-3.5-flash-lite` 무료 RPM 15 / TPM 250K / RPD 500(`gemini-2.5-flash-lite`는 RPM 10 / RPD 20). 기본 `grading.quota.global-per-day`(350)는 RPD의 약 70%입니다. 모델을 바꾸거나 한도가 줄면 이 값을 RPD의 70~80% 이하로 낮춥니다.
@@ -131,5 +134,21 @@ Vercel 주소(`/api/*` rewrite)로 실측했습니다.
 - 정상 요청: 이 컴퓨터가 한도(IP당 10회)를 다 쓴 뒤에도 휴대폰 모바일 데이터의 첫 요청은 AI로 채점되었습니다. 즉 `trusted-proxy-hops=1`에서 사용자별 IP가 구분됩니다.
 - 한도 초과: 같은 IP의 11번째 요청은 `fallbackReason=quota`로 응답했습니다. 한도를 채운 요청은 AI 응답이 형식 검증에 실패해 자가 채점으로 전환된 건도 1회로 계산됩니다.
 - **알려진 한계:** 클라이언트가 `X-Forwarded-For: a, b`처럼 쉼표로 이어 붙인 값을 보내면 Vercel이 그대로 전달하고 Render가 자기 쪽 주소를 덧붙이므로, `hops=1`이 클라이언트가 넣은 마지막 값(`b`)을 IP로 고릅니다. 값을 바꿔 가며 IP당 한도를 우회할 수 있습니다. `hops`를 바꿔도 해결되지 않습니다.
-- **완화:** `grading.quota.client-ip-header=x-vercel-forwarded-for`(환경 변수 `GRADING_QUOTA_CLIENT_IP_HEADER`)를 설정하면 Vercel이 덮어쓰는 헤더의 첫 값을 IP로 씁니다. 다만 Render 주소로 직접 요청하는 사람은 이 헤더도 위조할 수 있습니다. 그 경우에도 **전체 하루 상한(`global-per-day`)이 Gemini 호출 총량과 비용을 막습니다.** 우회가 가능하다는 것은 한 사용자가 전체 한도를 혼자 쓸 수 있다는 뜻이며, 그동안 다른 사용자는 자가 채점으로 전환됩니다.
+- **완화:** `grading.quota.client-ip-header=x-vercel-forwarded-for`(환경 변수 `GRADING_QUOTA_CLIENT_IP_HEADER`)를 설정하면 Vercel이 덮어쓰는 헤더의 첫 값을 IP로 씁니다. 다만 `edge-secret`을 함께 설정하지 않으면 Render 주소로 직접 요청하는 사람은 이 헤더도 위조할 수 있습니다(아래 "엣지 비밀 헤더" 절). 그 경우에도 **전체 하루 상한(`global-per-day`)이 Gemini 호출 총량과 비용을 막습니다.** 우회가 가능하다는 것은 한 사용자가 전체 한도를 혼자 쓸 수 있다는 뜻이며, 그동안 다른 사용자는 자가 채점으로 전환됩니다.
 - 이 설정이 실제로 적용되는지는 배포 후 위조 헤더 `X-Forwarded-For: a, b`로 확인합니다. 설정이 없으면 `hops=1`은 클라이언트가 넣은 마지막 값 `b`를 IP로 고르므로 바꿀 값은 `a`가 아니라 `b`입니다. 먼저 `b`를 고정한 채로 IP당 한도를 채우고, 그다음 `b`를 새 미사용 값으로 바꿔 보냅니다. 설정이 적용되었다면 `quota`가 유지되어야 하고(Vercel이 덮어쓴 실제 IP로 집계되므로), 적용되지 않았다면 새 `b`가 새 IP로 취급되어 한도를 통과합니다. 한도를 통과했다는 판정은 `mode=AI`뿐 아니라 `fallbackReason`이 `invalid`·`timeout`·`error`인 응답도 포함합니다(한도 검사 뒤에 Gemini 호출이나 응답 검증이 실패한 경우). `quota`만 한도 초과이고, `unavailable`은 AI 제공자 자체가 없는 상태(API 키 미설정)라 한도 검사 전에 반환되므로 판정할 수 없습니다. 아래 대조 요청에도 같은 구분을 적용합니다. 단, 전체 하루 상한이 이미 소진되었다면 설정이 적용되지 않았어도 모든 요청이 `quota`로 나오므로 이 결과만으로는 판정할 수 없습니다. 검증 전후에 다른 네트워크(예: 휴대폰 모바일 데이터)의 미사용 IP로 AI 채점이 되는지 대조 요청을 보내고, 대조 요청도 `quota`를 받으면 전체 예산 소진 가능성이 있으니 이 검증으로 설정 적용 여부를 판정하지 않습니다(서버 재시작으로 카운터를 초기화한 뒤 다시 확인).
+
+### 엣지 비밀 헤더 (`X-Edge-Secret`)
+
+Render 주소로 직접 요청하는 사람이 `x-vercel-forwarded-for`를 위조해 IP별 한도를 우회하지 못하게 하는 장치입니다.
+
+- 동작: Vercel의 `proxy.ts`가 백엔드로 보내는 요청에 `X-Edge-Secret`(= `EDGE_SHARED_SECRET`)을 붙입니다. 백엔드는 `GRADING_QUOTA_EDGE_SECRET`이 설정돼 있으면 **이 헤더가 같은 요청에서만** `client-ip-header`를 믿습니다. 그렇지 않은 요청(직접 호출, 값 불일치)은 `X-Forwarded-For`도 믿지 않고 접속 주소로만 집계하므로, 직접 호출하는 사람은 모두 한 묶음(IP당 10회)을 함께 씁니다. 정상 사용자의 한도에는 영향이 없습니다.
+- 설정: 길고 무작위인 값을 하나 만들어 Vercel `EDGE_SHARED_SECRET`(**Production과 Preview 모두**)과 Render `GRADING_QUOTA_EDGE_SECRET`에 같은 값으로 넣고, 양쪽을 재배포합니다. 값은 저장소·로그·채팅에 남기지 않고, `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. 값을 바꿀 때도 양쪽을 함께 재배포합니다.
+- **주의(조용히 깨지는 경우):** 양쪽 값이 다르거나 Vercel Preview에 값이 없으면 오류 없이 모든 정상 요청이 Render 접속 주소 하나로 집계되어, 그날 10번째 요청부터 전원이 `fallbackReason=quota`로 자가 채점됩니다. 이때 백엔드는 `Request has x-vercel-forwarded-for but no matching X-Edge-Secret` 경고를 10분에 한 번 남깁니다(값은 로그에 쓰지 않음). 설정 직후에는 Vercel 주소에서 AI 채점이 되는지 꼭 확인합니다.
+- 확인 방법: (1) Vercel 주소에서 서술형을 AI로 채점해 `mode=AI`가 오는지, (2) Render 주소로 직접 `x-vercel-forwarded-for`를 바꿔 가며 11번 이상 요청해 `quota`가 나오는지(값을 바꿔도 같은 묶음) 봅니다. (2)는 전체 하루 상한을 소모하니 필요한 만큼만 합니다.
+- 한계: 여러 IP를 돌려 쓰는 요청(VPN 등)은 IP별 한도를 넘길 수 있습니다. 총량은 `global-per-day`가 막습니다.
+
+### 의도적으로 하지 않은 것 (2026-12-15 결정)
+
+- **분당 제한 없음:** 하루 한도만 있습니다. 짧은 시간에 몰려 Gemini가 429를 주면 그 요청은 자가 채점으로 전환됩니다. 전환이 잦으면 분당 제한(RPM 15의 약 70%, 10회 이하)을 앱에 추가합니다.
+- **429 실호출 검증 없음:** 단위 테스트와 `MockRestServiceServer`로만 확인했습니다. 운영에서 429가 나오면 자가 채점으로 전환되는지만 확인합니다.
+- **보류한 개선:** 채점 품질 개선(표본 확대, 점수 편차 측정, 프롬프트·모델 조정)은 `docs/backlog.md`에 있습니다.

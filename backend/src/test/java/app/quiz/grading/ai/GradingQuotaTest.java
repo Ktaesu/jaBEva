@@ -43,7 +43,7 @@ class GradingQuotaTest {
     }
 
     private static GradingProperties props(int perIp, int global) {
-        return new GradingProperties(70, 2000, 20, new Quota(perIp, global, 1, ""), SEOUL,
+        return new GradingProperties(70, 2000, 20, new Quota(perIp, global, 1, "", ""), SEOUL,
                 new Gemini("", "model", "http://localhost"));
     }
 

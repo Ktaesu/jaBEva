@@ -38,7 +38,7 @@ class GeminiGradingProviderTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
         server = MockRestServiceServer.bindTo(builder).build();
-        GradingProperties props = new GradingProperties(70, 2000, 20, new Quota(10, 200, 1, ""),
+        GradingProperties props = new GradingProperties(70, 2000, 20, new Quota(10, 200, 1, "", ""),
                 ZoneId.of("Asia/Seoul"), new Gemini(KEY, "test-model", BASE));
         provider = new GeminiGradingProvider(props, builder.build());
     }
