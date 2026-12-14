@@ -12,7 +12,11 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class ClientIpResolverTest {
 
     private static ClientIpResolver resolver(int hops) {
-        return new ClientIpResolver(new GradingProperties(70, 2000, 20, new Quota(10, 200, hops),
+        return resolver(hops, "");
+    }
+
+    private static ClientIpResolver resolver(int hops, String clientIpHeader) {
+        return new ClientIpResolver(new GradingProperties(70, 2000, 20, new Quota(10, 200, hops, clientIpHeader),
                 ZoneId.of("Asia/Seoul"), new Gemini("", "m", "u")));
     }
 
@@ -55,6 +59,42 @@ class ClientIpResolverTest {
         assertThat(resolver(0).resolve(request(" , 3.3.3.3"))).isEqualTo("3.3.3.3");
         assertThat(resolver(1).resolve(request(" , 3.3.3.3"))).isEqualTo("7.7.7.7");
         assertThat(resolver(0).resolve(request("  "))).isEqualTo("7.7.7.7");
+    }
+
+    @Test
+    void configuredClientIpHeaderWinsOverForwardedFor() {
+        MockHttpServletRequest r = request("6.6.6.6, 1.1.1.1");
+        r.addHeader("X-Vercel-Forwarded-For", "4.4.4.4");
+        assertThat(resolver(1, "x-vercel-forwarded-for").resolve(r)).isEqualTo("4.4.4.4");
+    }
+
+    @Test
+    void configuredClientIpHeaderIgnoresForgedForwardedFor() {
+        MockHttpServletRequest r = request("5.6.7.8, 1.2.3.4");
+        r.addHeader("X-Vercel-Forwarded-For", "4.4.4.4");
+        assertThat(resolver(1, "X-Vercel-Forwarded-For").resolve(r)).isEqualTo("4.4.4.4");
+    }
+
+    @Test
+    void configuredClientIpHeaderTakesFirstValueAndTrims() {
+        MockHttpServletRequest r = request(null);
+        r.addHeader("X-Vercel-Forwarded-For", " 4.4.4.4 , 5.5.5.5");
+        assertThat(resolver(1, "x-vercel-forwarded-for").resolve(r)).isEqualTo("4.4.4.4");
+    }
+
+    @Test
+    void missingOrBlankConfiguredHeaderFallsBackToForwardedFor() {
+        assertThat(resolver(1, "x-vercel-forwarded-for").resolve(request("1.1.1.1, 2.2.2.2"))).isEqualTo("1.1.1.1");
+        MockHttpServletRequest r = request("1.1.1.1, 2.2.2.2");
+        r.addHeader("X-Vercel-Forwarded-For", "  ");
+        assertThat(resolver(1, "x-vercel-forwarded-for").resolve(r)).isEqualTo("1.1.1.1");
+    }
+
+    @Test
+    void headerIsIgnoredWhenNotConfigured() {
+        MockHttpServletRequest r = request("1.1.1.1, 2.2.2.2");
+        r.addHeader("X-Vercel-Forwarded-For", "4.4.4.4");
+        assertThat(resolver(1).resolve(r)).isEqualTo("1.1.1.1");
     }
 
     @Test
