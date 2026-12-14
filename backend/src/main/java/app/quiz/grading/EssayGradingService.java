@@ -10,6 +10,7 @@ import app.quiz.content.ContentModel.RubricItem;
 import app.quiz.domain.Question;
 import app.quiz.domain.QuestionRepository;
 import app.quiz.domain.QuestionStatRepository;
+import app.quiz.grading.GradingStats.Outcome;
 import app.quiz.grading.ai.EssayPromptBuilder;
 import app.quiz.grading.ai.EssayResponseParser;
 import app.quiz.grading.ai.GradingProvider;
@@ -42,11 +43,12 @@ public class EssayGradingService {
     private final GradingQuota quota;
     private final GradingProperties props;
     private final TransactionTemplate tx;
+    private final GradingStats gradingStats;
 
     public EssayGradingService(QuestionRepository questions, QuestionStatRepository stats,
                                ObjectProvider<GradingProvider> provider, EssayPromptBuilder promptBuilder,
                                EssayResponseParser parser, GradingQuota quota, GradingProperties props,
-                               TransactionTemplate tx) {
+                               TransactionTemplate tx, GradingStats grading) {
         this.questions = questions;
         this.stats = stats;
         this.provider = provider;
@@ -55,6 +57,7 @@ public class EssayGradingService {
         this.quota = quota;
         this.props = props;
         this.tx = tx;
+        this.gradingStats = grading;
     }
 
     public EssayResult grade(String questionId, EssayRequest request, String clientIp) {
@@ -77,14 +80,17 @@ public class EssayGradingService {
         }
 
         if (request.mode() == EssayMode.SELF) {
+            gradingStats.record(Outcome.SELF);
             return selfResult(q, null);
         }
 
         GradingProvider ai = provider.getIfAvailable();
         if (ai == null) {
+            gradingStats.record(Outcome.UNAVAILABLE);
             return selfResult(q, "unavailable");
         }
         if (!quota.tryAcquire(clientIp)) {
+            gradingStats.record(Outcome.QUOTA);
             return selfResult(q, "quota");
         }
 
@@ -93,12 +99,17 @@ public class EssayGradingService {
             Prompt prompt = promptBuilder.build(q, text);
             scores = parser.parse(ai.generate(prompt.system(), prompt.user()), q.getRubric());
         } catch (GradingProviderException e) {
-            return selfResult(q, e.reason() == Reason.TIMEOUT ? "timeout" : "error");
+            boolean timeout = e.reason() == Reason.TIMEOUT;
+            gradingStats.record(timeout ? Outcome.TIMEOUT : Outcome.ERROR);
+            return selfResult(q, timeout ? "timeout" : "error");
         } catch (InvalidGradingException e) {
+            gradingStats.record(Outcome.INVALID);
             return selfResult(q, "invalid");
         } catch (RuntimeException e) {
+            gradingStats.record(Outcome.ERROR);
             return selfResult(q, "error");
         }
+        gradingStats.record(Outcome.AI);
         return aiResult(q, scores);
     }
 
