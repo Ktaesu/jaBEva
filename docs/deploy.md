@@ -42,6 +42,7 @@ M2 채점 설정값(모두 선택. 환경 변수로 바꾸려면 Spring 규칙�
 | `grading.quota.edge-secret` | (빈 값) | 설정하면 `X-Edge-Secret`이 이 값과 같은 요청에서만 `client-ip-header`를 믿는다. 아니면(직접 호출, 값 불일치) 접속 주소로 집계한다 (7절 참고) |
 | `grading.gemini.model` | `gemini-3.5-flash-lite` | 사용할 Gemini 모델 |
 | `grading.gemini.base-url` | `https://generativelanguage.googleapis.com/v1beta` | API 기준 주소 |
+| `grading.admin-token` | (빈 값) | 설정하면 `GET /api/admin/grading-stats`가 `X-Admin-Token` 헤더로 열린다. 비어 있으면 404 (환경 변수 `GRADING_ADMIN_TOKEN`). 길고 무작위인 값을 쓴다 |
 
 JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k`)로 설정되어 있습니다.
 로컬 검증(512MB 제한 컨테이너, Postgres 17)에서 기동에 약 17초, 유휴 메모리 약 220MiB, OOM 없음을 확인했습니다.
@@ -126,6 +127,15 @@ JVM 옵션은 이미지의 `JAVA_TOOL_OPTIONS`(`-XX:MaxRAMPercentage=70 -XX:+Use
 - IP별·전체 한도는 서버 메모리에 있습니다. **재시작(재배포, 무료 플랜 슬립 후 기동)하면 초기화됩니다.** 인스턴스가 하나라는 전제입니다.
 - 날짜는 `grading.zone`(기본 `Asia/Seoul`) 기준으로 바뀝니다.
 - 한도 초과 시 오류 없이 `fallbackReason=quota`로 자가 채점 응답이 갑니다.
+
+### 채점 결과 모니터링
+
+- `GET /api/admin/grading-stats` (헤더 `X-Admin-Token`)가 서버 시작 이후 결과별 횟수를 돌려줍니다: `AI`(성공), `TIMEOUT`, `ERROR`, `INVALID`(응답 형식 오류), `QUOTA`(한도 초과), `UNAVAILABLE`(키 없음), `SELF`(자가 채점 요청). 답안·키·IP는 담지 않습니다. `GRADING_ADMIN_TOKEN`이 없으면 404입니다.
+  - 예: `curl -H "X-Admin-Token: <토큰>" https://<service>.onrender.com/api/admin/grading-stats`
+- **경고 로그:** 최근 AI 호출 20건 중 절반을 넘는 11건 이상이 `TIMEOUT`/`ERROR`이면 `AI grading is failing ...` WARN을 10분에 한 번 남깁니다(Render Logs에서 확인). 키, 모델명(`grading.gemini.model`), 무료 한도를 점검하세요. 한도(`QUOTA`)와 키 없음(`UNAVAILABLE`)은 호출이 아니라서 세지 않습니다.
+- **`QUOTA`가 갑자기 많아지면** 한도를 다 쓴 것이거나, 엣지 비밀 헤더를 쓰는 배포라면 Vercel·Render의 비밀 값 불일치일 수 있습니다.
+- 카운터는 메모리에만 있어 재시작하면 0으로 돌아갑니다. 알림(메일·푸시)은 만들지 않았고, 직접 조회하거나 로그를 봅니다.
+- **AI 채점이 갑자기 안 될 때 점검 순서:** (1) 위 조회에서 `ERROR`/`TIMEOUT`/`QUOTA`/`UNAVAILABLE` 중 무엇이 늘었는지, (2) AI Studio에서 키와 모델이 살아 있는지, (3) 모델별 무료 한도가 줄지 않았는지.
 
 ### `trusted-proxy-hops` 실측 결과 (2026-12-14)
 
