@@ -16,7 +16,8 @@ public record GradingProperties(
     public record Quota(
             @DefaultValue("10") int perIpPerDay,
             @DefaultValue("350") int globalPerDay,
-            @DefaultValue("1") int trustedProxyHops) {
+            @DefaultValue("1") int trustedProxyHops,
+            @DefaultValue("") String clientIpHeader) {
     }
 
     public record Gemini(
