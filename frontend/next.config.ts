@@ -1,11 +1,6 @@
 import type { NextConfig } from "next";
 
-const backendUrl = (process.env.BACKEND_URL ?? "http://localhost:8080").replace(/\/+$/, "");
-
-const nextConfig: NextConfig = {
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
-  },
-};
+// /api/* is forwarded to BACKEND_URL by src/proxy.ts (runtime env, adds the edge secret header).
+const nextConfig: NextConfig = {};
 
 export default nextConfig;

@@ -16,7 +16,11 @@ class ClientIpResolverTest {
     }
 
     private static ClientIpResolver resolver(int hops, String clientIpHeader) {
-        return new ClientIpResolver(new GradingProperties(70, 2000, 20, new Quota(10, 200, hops, clientIpHeader),
+        return resolver(hops, clientIpHeader, "");
+    }
+
+    private static ClientIpResolver resolver(int hops, String clientIpHeader, String edgeSecret) {
+        return new ClientIpResolver(new GradingProperties(70, 2000, 20, new Quota(10, 200, hops, clientIpHeader, edgeSecret),
                 ZoneId.of("Asia/Seoul"), new Gemini("", "m", "u")));
     }
 
@@ -102,5 +106,44 @@ class ClientIpResolverTest {
         MockHttpServletRequest r = request("1.1.1.1");
         r.addHeader("X-Forwarded-For", "2.2.2.2");
         assertThat(resolver(1).resolve(r)).isEqualTo("1.1.1.1");
+    }
+
+    private static MockHttpServletRequest viaEdge(String secretHeader) {
+        MockHttpServletRequest r = request("6.6.6.6, 1.1.1.1");
+        r.addHeader("X-Vercel-Forwarded-For", "4.4.4.4");
+        if (secretHeader != null) {
+            r.addHeader("X-Edge-Secret", secretHeader);
+        }
+        return r;
+    }
+
+    @Test
+    void clientIpHeaderIsTrustedWhenEdgeSecretMatches() {
+        assertThat(resolver(1, "x-vercel-forwarded-for", "s3cret").resolve(viaEdge("s3cret"))).isEqualTo("4.4.4.4");
+    }
+
+    @Test
+    void wrongEdgeSecretFallsBackToRemoteAddrNotForwardedFor() {
+        assertThat(resolver(1, "x-vercel-forwarded-for", "s3cret").resolve(viaEdge("nope"))).isEqualTo("7.7.7.7");
+    }
+
+    @Test
+    void missingEdgeSecretFallsBackToRemoteAddrNotForwardedFor() {
+        assertThat(resolver(1, "x-vercel-forwarded-for", "s3cret").resolve(viaEdge(null))).isEqualTo("7.7.7.7");
+    }
+
+    @Test
+    void emptyEdgeSecretHeaderNeverMatches() {
+        assertThat(resolver(1, "x-vercel-forwarded-for", "s3cret").resolve(viaEdge(""))).isEqualTo("7.7.7.7");
+    }
+
+    @Test
+    void directRequestWithoutSecretIgnoresForwardedFor() {
+        assertThat(resolver(1, "x-vercel-forwarded-for", "s3cret").resolve(request("1.1.1.1, 2.2.2.2"))).isEqualTo("7.7.7.7");
+    }
+
+    @Test
+    void edgeSecretIsIgnoredWhenClientIpHeaderIsNotConfigured() {
+        assertThat(resolver(1, "", "s3cret").resolve(viaEdge("nope"))).isEqualTo("6.6.6.6");
     }
 }
