@@ -144,7 +144,10 @@ Render 주소로 직접 요청하는 사람이 `x-vercel-forwarded-for`를 위�
 - 동작: Vercel의 `proxy.ts`가 백엔드로 보내는 요청에 `X-Edge-Secret`(= `EDGE_SHARED_SECRET`)을 붙입니다. 백엔드는 `GRADING_QUOTA_EDGE_SECRET`이 설정돼 있으면 **이 헤더가 같은 요청에서만** `client-ip-header`를 믿습니다. 그렇지 않은 요청(직접 호출, 값 불일치)은 `X-Forwarded-For`도 믿지 않고 접속 주소로만 집계하므로, 직접 호출하는 사람은 모두 한 묶음(IP당 10회)을 함께 씁니다. 정상 사용자의 한도에는 영향이 없습니다.
 - 설정: 길고 무작위인 값을 하나 만들어 Vercel `EDGE_SHARED_SECRET`(**Production과 Preview 모두**)과 Render `GRADING_QUOTA_EDGE_SECRET`에 같은 값으로 넣고, 양쪽을 재배포합니다. 값은 저장소·로그·채팅에 남기지 않고, `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. 값을 바꿀 때도 양쪽을 함께 재배포합니다.
 - **주의(조용히 깨지는 경우):** 양쪽 값이 다르거나 Vercel Preview에 값이 없으면 오류 없이 모든 정상 요청이 Render 접속 주소 하나로 집계되어, 그날 10번째 요청부터 전원이 `fallbackReason=quota`로 자가 채점됩니다. 이때 백엔드는 `Request has x-vercel-forwarded-for but no matching X-Edge-Secret` 경고를 10분에 한 번 남깁니다(값은 로그에 쓰지 않음). 설정 직후에는 Vercel 주소에서 AI 채점이 되는지 꼭 확인합니다.
-- 확인 방법: (1) Vercel 주소에서 서술형을 AI로 채점해 `mode=AI`가 오는지, (2) Render 주소로 직접 `x-vercel-forwarded-for`를 바꿔 가며 11번 이상 요청해 `quota`가 나오는지(값을 바꿔도 같은 묶음) 봅니다. (2)는 전체 하루 상한을 소모하니 필요한 만큼만 합니다.
+- 확인 방법(Production과 Preview에서 각각): 불일치는 "첫 요청이 AI로 채점되는지"만으로는 못 잡습니다(공용 한도에 여유가 있으면 통과). 다음 순서로 봅니다.
+  1. 한 네트워크에서 Vercel 주소로 서술형을 IP당 한도(10회)만큼 AI로 채점합니다. 11번째가 `fallbackReason=quota`면 IP별 집계가 동작합니다.
+  2. **다른 네트워크**(휴대폰 모바일 데이터 등)에서 같은 Vercel 주소로 요청해 `mode=AI`가 오는지 봅니다. `quota`가 오면 비밀 값 불일치(또는 Preview에 값 없음)로 모두가 한 묶음이 된 것입니다. 단, 전체 하루 상한이 이미 소진됐다면 판정할 수 없습니다.
+  3. Render 주소로 직접 `x-vercel-forwarded-for`를 바꿔 가며 IP당 한도보다 많이 요청해 `quota`가 나오는지 봅니다(값을 바꿔도 같은 묶음). 전체 하루 상한을 소모하니 필요한 만큼만 합니다.
 - 한계: 여러 IP를 돌려 쓰는 요청(VPN 등)은 IP별 한도를 넘길 수 있습니다. 총량은 `global-per-day`가 막습니다.
 
 ### 의도적으로 하지 않은 것 (2026-12-15 결정)
