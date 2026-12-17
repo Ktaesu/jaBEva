@@ -11,6 +11,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import app.quiz.grading.GradingProperties;
 import app.quiz.grading.GradingProperties.Gemini;
 import app.quiz.grading.GradingProperties.Quota;
@@ -144,6 +148,27 @@ class GeminiGradingProviderTest {
                 assertThat(t.toString()).doesNotContain(KEY);
             }
         });
+    }
+
+    @Test
+    void upstreamHttpStatusIsLoggedWithoutKeyOrBody() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GeminiGradingProvider.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            server.expect(requestTo(URL)).andRespond(
+                    withStatus(HttpStatus.TOO_MANY_REQUESTS).body("quota detail " + KEY));
+
+            assertThatThrownBy(() -> provider.generate("s", "u")).isInstanceOf(GradingProviderException.class);
+
+            assertThat(appender.list).hasSize(1);
+            String message = appender.list.get(0).getFormattedMessage();
+            assertThat(message).contains("429");
+            assertThat(message).doesNotContain(KEY).doesNotContain("quota detail");
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     @Test

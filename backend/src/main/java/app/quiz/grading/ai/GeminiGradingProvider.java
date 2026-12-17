@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.MediaType;
@@ -17,6 +19,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnExpression("!'${grading.gemini.api-key:}'.isBlank()")
 public class GeminiGradingProvider implements GradingProvider {
 
+    private static final Logger log = LoggerFactory.getLogger(GeminiGradingProvider.class);
     private static final String API_KEY_HEADER = "x-goog-api-key";
 
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -68,6 +72,10 @@ public class GeminiGradingProvider implements GradingProvider {
                     .retrieve()
                     .body(String.class);
         } catch (RestClientException e) {
+            if (e instanceof RestClientResponseException re) {
+                // Status only: never log the key, the prompts or the upstream body.
+                log.warn("Gemini returned HTTP {}", re.getStatusCode().value());
+            }
             throw new GradingProviderException(isTimeout(e) ? Reason.TIMEOUT : Reason.ERROR);
         }
         return extractText(response);
