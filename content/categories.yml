@@ -2,3 +2,6 @@ categories:
   - id: auth
     name: 인증/인가
     order: 1
+  - id: jpa-db
+    name: JPA·DB
+    order: 2
