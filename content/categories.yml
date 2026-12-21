@@ -5,3 +5,6 @@ categories:
   - id: jpa-db
     name: JPA·DB
     order: 2
+  - id: spring-core
+    name: Spring 핵심
+    order: 3
