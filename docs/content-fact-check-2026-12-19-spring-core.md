@@ -17,7 +17,7 @@
 | id | 판정 | 주장 | 출처 | 조치 |
 |---|---|---|---|---|
 | 개념 요약 | NEEDS EDIT | 후보 선택 순서 | autowired-primary·autowired-qualifiers(7.1.1), `DefaultListableBeanFactory` | 순서를 한정자 → `@Primary` → 이름 일치 → 예외로 고침. 재검수에서 `@Priority`를 순서에서 제거 |
-| 개념 요약 | CORRECT | IoC·DI 정의, 생성자 주입 권장, 단일 생성자, `ApplicationContext`, 스코프 | introduction, factory-collaborators, autowired, factory-scopes | 없음. 순환 참조 문장에 "Framework 기본은 허용, 생성자 순환은 항상 실패" 추가 |
+| 개념 요약 | CORRECT | IoC·DI 정의, 생성자 주입 권장, 단일 생성자, `ApplicationContext`, 스코프 | introduction, factory-collaborators, autowired, factory-scopes | 없음. 순환 참조 문장에 "Framework 기본은 허용, 생성자 순환은 일반적으로 실패(`@Lazy`로 우회 가능)" 추가 |
 | ioc-basic-001~003 | CORRECT | 정답과 오답 | introduction, factory-collaborators, `ApplicationContext` Javadoc | 없음 |
 | ioc-basic-004 | NEEDS EDIT (경미) | 생성자가 여럿일 때 | autowired.html | "`@Autowired`로 지정, 없으면 기본 생성자"로 정밀화(재검수 CORRECT) |
 | ioc-basic-005 | NEEDS EDIT (경미) | `NoUniqueBeanDefinitionException` 조건 | autowired-primary, autowired-qualifiers | 해설 문구 교체 |
@@ -61,3 +61,20 @@
 | bean-adv-001, bean-lifecycle 요약 | `BeanNameAware` 등은 직접 호출, `ApplicationContextAware` 등은 `ApplicationContextAwareProcessor`가 `postProcessBeforeInitialization`에서 호출 | 요약·해설·모범답안에 구분 추가 |
 | bean-adv-001 | 소멸 콜백은 싱글톤 기준이고 프로토타입은 호출되지 않음 | 루브릭·해설·모범답안에 "싱글톤" 한정과 프로토타입 예외 추가 |
 | bean-adv-002 | `ObjectProvider`는 `getObject()`, `jakarta.inject.Provider`는 `get()` | 모범답안에 두 메서드 구분 |
+
+## CodeRabbit 2차 리뷰 반영 (배포 PR #26, 13건 모두 Minor)
+| 파일 | 지적 | 조치 |
+|---|---|---|
+| aop-adv-001, aop-basic-001 | "모든 Advice를 실행한 뒤 대상에 위임"은 `@Around`(대상 호출 생략 가능), `@After`(대상 종료 후)와 맞지 않음 | "Advice를 적용하며 대상 객체에 호출을 위임"으로 교체 |
+| aop-adv-001 | 루브릭이 별도 빈 분리와 대안 둘 이상을 요구해 유효한 해결책 하나만 쓴 답이 감점됨 | 루브릭을 "유효한 해결책 하나 이상", "그 밖의 해결책 하나 이상"으로 완화 |
+| aop-inter-001 | `@` 포함 여부 무관이라면서 `@어스펙트`, `@에스펙트`가 없음 | 허용 답안 2개 추가 |
+| aop-inter-003 | `proxyTargetClass=true`를 강제하는 다른 설정이 있으면 `false`여도 클래스 프록시 | 해설에 단서 추가 |
+| bean-adv-001, bean-lifecycle 요약 | 루브릭·요약의 Aware 위치가 `ApplicationContextAware`와 맞지 않음, 모범답안·루브릭에 `DisposableBean` 예외 없음 | 루브릭·요약·모범답안 수정 |
+| bean-basic-001 | 같은 메서드를 `@PostConstruct`와 `initMethod`로 지정하면 한 번만 호출됨 | 문제에 "서로 다른 메서드" 조건, 해설에 예외 추가 |
+| bean-inter-003 | 후처리기가 `getBean()`을 호출하면 빈이 일찍 만들어질 수 있음, "모든 빈 인스턴스" 단정 | 문제를 "일반 빈"으로, 해설에 단서 추가 |
+| ioc-basic-004 | record 등은 canonical 생성자 때문에 결과가 다를 수 있음 | "일반 클래스" 한정과 단서 추가 |
+| ioc-basic-005 | 컬렉션 주입은 `@Primary`와 무관하게 모두 주입됨 | 문제를 단일 값 주입으로 한정, 해설에 컬렉션 예외 추가 |
+| ioc-inter-002, ioc-di 요약, 이 문서 | `@Lazy`로 생성자 순환을 우회할 수 있음 | "일반적인 생성자 순환은 실패(`@Lazy`로 우회 가능)"로 한정 |
+| ioc-inter-003, ioc-di 요약 | 스코프드 프록시·`ObjectProvider`를 쓰면 프로토타입 주입 서술이 달라짐 | "직접 주입하면"으로 한정 |
+
+이 PR은 사용자 지시("전부 고침, 리뷰 없이 병합")에 따라 CodeRabbit 재리뷰 없이 병합한다(리뷰 한도 소진). 1·2차 리뷰의 지적은 모두 반영했다.
