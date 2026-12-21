@@ -51,3 +51,13 @@
 
 ## 안 고친 선택 보강
 - bean-basic-003 해설에 "`destroyMethod` 추론은 `@Bean` 메서드 기준" 추가, bean-inter-003 해설의 `BeanFactoryPostProcessor` 문구 정밀화, aop-adv-001 루브릭 4번의 자기 주입 단점 표현은 검수자가 경미한 선택 사항으로 표시해 반영하지 않았다.
+
+## CodeRabbit 리뷰 반영 (PR #25, 인라인 8건 모두 Minor)
+| 파일 | 지적 | 조치 |
+|---|---|---|
+| bean-lifecycle 요약, bean-basic-003 | `DisposableBean` 구현 빈은 `close`/`shutdown` 추론에서 제외됨 | 요약에 예외 추가, basic-003 문제를 "`DisposableBean` 미구현 일반 싱글톤"으로 한정하고 해설에 예외 추가 |
+| ioc-di 요약, ioc-adv-002 | `@Priority` 단독 후보는 예외 없이 선택될 수 있어 예외 조건이 절대적이지 않음 | 예외 문구를 "`@Priority` 같은 다른 기준으로도 정해지지 않으면"으로 한정(순서 서술에는 여전히 `@Priority`를 넣지 않음) |
+| aop-inter-003, ioc-inter-002 | 문제는 접두사 포함 이름을 요구하는데 접두사 없는 답이 정답 처리됨 | 접두사 없는 허용 답안 제거 |
+| bean-adv-001, bean-lifecycle 요약 | `BeanNameAware` 등은 직접 호출, `ApplicationContextAware` 등은 `ApplicationContextAwareProcessor`가 `postProcessBeforeInitialization`에서 호출 | 요약·해설·모범답안에 구분 추가 |
+| bean-adv-001 | 소멸 콜백은 싱글톤 기준이고 프로토타입은 호출되지 않음 | 루브릭·해설·모범답안에 "싱글톤" 한정과 프로토타입 예외 추가 |
+| bean-adv-002 | `ObjectProvider`는 `getObject()`, `jakarta.inject.Provider`는 `get()` | 모범답안에 두 메서드 구분 |

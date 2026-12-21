@@ -15,8 +15,8 @@ choices:
 correct: d
 ---
 # 문제
-`@Bean` 메서드로 등록한 빈의 `destroyMethod`를 따로 지정하지 않았을 때, 컨테이너 종료 시 스프링의 기본 동작으로 올바른 것은?
+`DisposableBean`을 구현하지 않은 일반 싱글톤 빈을 `@Bean` 메서드로 등록하고 `destroyMethod`를 따로 지정하지 않았을 때, 컨테이너 종료 시 스프링의 기본 동작으로 올바른 것은?
 
 # 해설
-`@Bean`의 `destroyMethod` 기본값은 추론(inferred) 모드로, 빈에 public 무인자 `close` 또는 `shutdown` 메서드가 있으면 컨테이너 종료 시 그 메서드를 호출한다. 그래서 `DataSource`나 `ExecutorService`처럼 `close`/`shutdown`을 가진 객체는 별도 설정 없이 정리된다. 추론을 끄려면 `destroyMethod = ""`로 지정한다.
+`@Bean`의 `destroyMethod` 기본값은 추론(inferred) 모드로, 빈에 public 무인자 `close` 또는 `shutdown` 메서드가 있으면 컨테이너 종료 시 그 메서드를 호출한다. 그래서 `DataSource`나 `ExecutorService`처럼 `close`/`shutdown`을 가진 객체는 별도 설정 없이 정리된다. 추론을 끄려면 `destroyMethod = ""`로 지정한다. 다만 빈이 `DisposableBean`을 구현하면 추론하지 않고, 프로토타입 빈은 컨테이너가 소멸 콜백을 호출하지 않는다.
 `destroy`라는 이름이나 `finalize()`는 추론 대상이 아니다. `DisposableBean`을 구현하거나 `@PreDestroy`를 붙이면 그 콜백이 호출된다(`@PreDestroy`는 `jakarta.annotation.PreDestroy`).

@@ -5,11 +5,8 @@ level: intermediate
 type: short
 accepted:
   - spring.main.allow-circular-references
-  - allow-circular-references
   - spring.main.allowcircularreferences
   - spring.main.allow_circular_references
-  - allow_circular_references
-  - allowcircularreferences
   - spring.main.allow-circular-references=true
   - spring.main.allowcircularreferences=true
 ---

@@ -5,11 +5,8 @@ level: intermediate
 type: short
 accepted:
   - spring.aop.proxy-target-class
-  - proxy-target-class
-  - proxytargetclass
   - spring.aop.proxytargetclass
   - spring.aop.proxy_target_class
-  - proxy_target_class
 ---
 # 문제
 Spring Boot에서 AOP 프록시를 CGLIB(클래스 기반)로 만들지 JDK 동적 프록시로 만들지 정하는 설정 속성 이름은? (`spring.aop.`로 시작하는 이름을 쓰세요)
