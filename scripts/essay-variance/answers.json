@@ -1,0 +1,182 @@
+[
+  {
+    "questionId": "jwt-adv-001",
+    "label": "good",
+    "text": "Access Token은 모든 요청에 실려 노출 빈도가 높기 때문에 수명을 5~15분처럼 짧게 두고, Refresh Token은 재발급 전용으로 길게 두어 둘을 분리합니다. Access Token이 탈취돼도 피해 시간이 짧아집니다. Refresh Token은 서버(DB나 Redis)에 저장해 두면 로그아웃이나 탈취 신고 때 폐기(revoke)할 수 있습니다. 더 나아가 Refresh Token 회전(rotation)을 적용해 재발급할 때마다 새 Refresh Token을 주고 이전 것은 무효로 만듭니다. 이미 사용된 토큰이 다시 들어오면 탈취로 보고 같은 토큰 계열 전체를 폐기합니다. 클라이언트에서는 Refresh Token을 HttpOnly·Secure 쿠키에 두어 XSS로 읽히지 않게 하고, SameSite 설정과 CSRF 토큰으로 CSRF를 막습니다."
+  },
+  {
+    "questionId": "jwt-adv-001",
+    "label": "weak",
+    "text": "JWT에서 Access Token은 짧게, Refresh Token은 길게 쓰는 이유는 Access Token이 탈취되더라도 금방 만료되어 피해가 줄기 때문입니다. 사용자는 Refresh Token으로 새 Access Token을 받으니 자주 로그인하지 않아도 됩니다."
+  },
+  {
+    "questionId": "jwt-adv-002",
+    "label": "good",
+    "text": "JWT는 서버가 상태를 저장하지 않고 서명과 만료 시각(exp)만 검증하는 stateless 방식이라, 한 번 발급한 토큰은 만료 전까지 유효합니다. 서버가 특정 토큰만 골라 끊을 수단이 없는 것이 근본 원인입니다. 보완책은 첫째, Access Token 수명을 짧게 하고 Refresh Token을 서버에서 폐기해 피해 시간을 줄이는 것입니다. 둘째, 토큰의 jti 같은 식별자를 블랙리스트(denylist)로 Redis에 저장하고 남은 만료 시간만큼만 TTL로 보관합니다. 셋째, 사용자별 토큰 버전을 두고 비교하는 방법도 있습니다. 다만 블랙리스트 조회나 버전 비교는 매 요청마다 저장소를 조회해야 하므로 stateless의 장점을 일부 포기하는 트레이드오프입니다."
+  },
+  {
+    "questionId": "jwt-adv-002",
+    "label": "weak",
+    "text": "JWT는 서버에 저장하지 않고 서명으로만 검증하기 때문에 로그아웃해도 토큰을 무효화하기 어렵습니다. 그래서 만료 시간을 짧게 두는 방법을 씁니다."
+  },
+  {
+    "questionId": "oauth2-adv-001",
+    "label": "good",
+    "text": "Authorization Code 흐름은 클라이언트가 인가 서버로 인가 요청을 보내고, 사용자가 로그인·동의를 하면 리다이렉트로 인가 코드를 전달받고, 그 코드를 토큰 엔드포인트에서 액세스 토큰으로 교환하는 순서입니다. SPA나 모바일 앱은 클라이언트 시크릿을 숨길 수 없어 코드가 가로채이면 누구나 토큰으로 바꿀 수 있습니다. PKCE는 클라이언트가 무작위 code_verifier를 만들고 그 해시인 code_challenge를 인가 요청에 실어 보내며, 토큰 요청 때 code_verifier를 제출하면 서버가 해시를 비교해 검증합니다. 그래서 인가 코드를 탈취해도 code_verifier를 모르면 토큰으로 교환할 수 없습니다. 추가로 redirect URI를 사전 등록해 정확히 일치할 때만 허용하고, state 파라미터로 요청 위조를 막습니다."
+  },
+  {
+    "questionId": "oauth2-adv-001",
+    "label": "weak",
+    "text": "PKCE는 SPA나 모바일 앱처럼 시크릿을 보관할 수 없는 클라이언트를 위한 보안 확장입니다. code_verifier라는 임의의 값을 만들고 그 해시를 인가 요청에 보내서, 나중에 토큰을 받을 때 같은 클라이언트임을 증명합니다."
+  },
+  {
+    "questionId": "oauth2-adv-002",
+    "label": "good",
+    "text": "Implicit grant는 액세스 토큰이 URL 프래그먼트로 브라우저에 그대로 노출되고, Resource Owner Password Credentials grant는 사용자의 비밀번호가 클라이언트에 노출되므로 더 이상 권장되지 않고 Authorization Code + PKCE를 씁니다. redirect URI는 사전 등록한 값과 문자열 정확 일치로 검증해야 오픈 리다이렉트로 인가 코드나 토큰이 유출되는 것을 막습니다. 액세스 토큰은 scope와 수명, 대상(audience)을 최소화하고 필요하면 mTLS나 DPoP 같은 sender-constrained 토큰으로 묶어 탈취된 토큰을 쓰지 못하게 합니다. public client의 Refresh Token도 sender-constrained 하거나 회전(rotation)해 탈취에 대비합니다."
+  },
+  {
+    "questionId": "oauth2-adv-002",
+    "label": "weak",
+    "text": "OAuth 2.0에서는 Implicit 방식이 토큰을 브라우저에 노출해 위험해서 쓰지 않는 것이 좋고, 대신 Authorization Code 방식을 씁니다. redirect URI도 잘 검증해야 합니다."
+  },
+  {
+    "questionId": "svt-adv-001",
+    "label": "good",
+    "text": "세션 방식은 서버(세션 저장소)가 인증 상태를 저장하고 클라이언트는 세션 ID만 쿠키로 들고 있습니다. 토큰 방식은 서명된 토큰에 인증 정보를 담아 클라이언트가 보관하고 서버는 서명만 검증합니다. 수평 확장 시 세션 방식은 sticky session이나 Redis 같은 공유 세션 저장소가 필요하지만, 토큰 방식은 서명 검증만 하면 되어 확장이 쉽습니다. 반대로 세션은 서버에서 삭제하면 즉시 무효화되지만, 토큰은 만료 전 무효화가 어려워 짧은 수명이나 블랙리스트 같은 보완이 필요합니다. 보안 면에서 쿠키는 자동 전송되어 CSRF에 주의해야 하고, localStorage에 둔 토큰은 XSS에 노출되며, 토큰은 정보가 들어 있어 크기가 커질 수 있습니다."
+  },
+  {
+    "questionId": "svt-adv-001",
+    "label": "weak",
+    "text": "세션 방식은 서버가 로그인 정보를 저장하고 클라이언트는 세션 ID를 쿠키로 보내는 방식이고, JWT 토큰 방식은 서버가 저장하지 않고 토큰 안에 정보를 담는 방식입니다. 그래서 세션은 서버 메모리를 쓰고 토큰은 서버 부담이 적습니다."
+  },
+  {
+    "questionId": "svt-adv-002",
+    "label": "good",
+    "text": "localStorage나 sessionStorage에 저장하면 쿠키처럼 자동 전송되지 않아 CSRF 위험은 낮지만, XSS가 발생하면 스크립트가 토큰을 읽어 탈취할 수 있습니다. HttpOnly 쿠키는 JavaScript로 읽을 수 없어 탈취 위험이 줄지만, 브라우저가 요청에 자동으로 붙이므로 SameSite 속성이나 CSRF 토큰 같은 CSRF 대책이 필요합니다. 절충안으로 Access Token은 메모리에, Refresh Token은 HttpOnly·Secure 쿠키에 두거나, 토큰을 서버(BFF)가 보관하고 브라우저에는 HttpOnly 세션 쿠키만 두는 방식이 있습니다. 정답이 하나로 정해진 문제는 아니며, 어떤 방식이든 출력 이스케이프와 CSP 같은 XSS 자체 방어가 우선입니다."
+  },
+  {
+    "questionId": "svt-adv-002",
+    "label": "weak",
+    "text": "localStorage는 사용하기 쉽지만 XSS 공격에 취약해서 자바스크립트로 토큰을 읽을 수 있습니다. HttpOnly 쿠키는 자바스크립트로 읽을 수 없어서 더 안전하다고 생각합니다."
+  },
+  {
+    "questionId": "npo-adv-001",
+    "label": "good",
+    "text": "N+1은 목록을 조회하는 쿼리 1번 뒤에 각 엔티티의 연관을 접근할 때 지연 로딩 쿼리가 N번 나가는 문제입니다. JPQL은 fetch 설정대로 조인하지 않기 때문에 EAGER로 바꿔도 해결되지 않고 오히려 쿼리가 늘 수 있습니다. ToOne 연관은 JPQL join fetch나 @EntityGraph로 한 쿼리에 함께 가져와 해결합니다. 컬렉션 fetch join은 부모 행이 중복되고, 페이징하면 Hibernate 6.x~7.3에서는 메모리 페이징 경고와 함께 전체를 메모리로 읽어 부하가 생기며(7.4+는 SQL 서브쿼리로 처리), 여러 List를 동시에 fetch join하면 MultipleBagFetchException이 납니다. 대안으로 @BatchSize나 hibernate.default_batch_fetch_size를 설정하면 IN 절로 묶어 조회해 쿼리 수가 줄어듭니다."
+  },
+  {
+    "questionId": "npo-adv-001",
+    "label": "weak",
+    "text": "N+1 문제는 목록을 조회한 뒤 연관된 엔티티를 하나씩 추가로 조회해서 쿼리가 많이 나가는 문제입니다. join fetch를 사용하면 한 번에 가져올 수 있어 해결됩니다."
+  },
+  {
+    "questionId": "npo-adv-002",
+    "label": "good",
+    "text": "컬렉션 fetch join에 페이징을 적용하면 부모 행이 컬렉션 수만큼 중복되어 LIMIT이 부모 수와 맞지 않습니다. 그래서 Hibernate 6.x~7.3에서는 SQL LIMIT을 쓰지 않고 전체를 읽어 메모리에서 페이징하며(7.4+는 SQL 서브쿼리 처리), 데이터가 많으면 메모리 부족 위험이 있습니다. 설계는 ToOne인 member는 fetch join으로 가져와 페이징하고, 컬렉션 items는 @BatchSize나 default_batch_fetch_size로 IN 절 묶음 조회합니다. 다른 방법으로 부모 id만 먼저 페이징 조회하고 그 id들로 fetch join 조회하는 2단계 방식도 있습니다. 마지막으로 SQL 로그나 통계로 쿼리 수와 페이징 쿼리(LIMIT 등)가 실제로 나가는지 검증합니다."
+  },
+  {
+    "questionId": "npo-adv-002",
+    "label": "weak",
+    "text": "주문 목록 페이징에서는 member는 join fetch로 가져오고, 컬렉션은 @BatchSize를 설정해서 IN 절로 묶어 조회하면 N+1을 피하면서 페이징할 수 있습니다."
+  },
+  {
+    "questionId": "pc-adv-001",
+    "label": "good",
+    "text": "영속성 컨텍스트는 1차 캐시를 가져서 같은 컨텍스트에서 같은 식별자는 같은 인스턴스를 반환하고(동일성 보장), 이미 로딩된 엔티티는 DB를 다시 조회하지 않습니다. 엔티티를 로딩할 때 상태의 스냅샷을 보관했다가 flush 시점에 현재 상태와 비교해 달라졌으면 UPDATE를 만드는 것이 변경 감지라서, 별도의 save나 merge 호출이 필요 없습니다. persist·수정·삭제에 따른 SQL은 즉시 실행되지 않고 쓰기 지연 저장소에 쌓였다가 flush 때 DB로 전송됩니다. flush는 트랜잭션 커밋 시, FlushModeType.AUTO에서는 쿼리 실행 전, 그리고 em.flush() 명시 호출 시 일어납니다. flush는 커밋이 아니므로 이후 트랜잭션이 롤백되면 되돌려집니다."
+  },
+  {
+    "questionId": "pc-adv-001",
+    "label": "weak",
+    "text": "엔티티를 조회하면 영속성 컨텍스트가 관리하고, 필드를 수정하면 변경 감지가 동작해서 트랜잭션 커밋 때 자동으로 UPDATE 쿼리가 나갑니다."
+  },
+  {
+    "questionId": "pc-adv-002",
+    "label": "good",
+    "text": "Spring이 주입하는 EntityManager는 공유 프록시로, 트랜잭션이 시작되면 그 트랜잭션에 바인딩된 영속성 컨텍스트를 사용하고 트랜잭션이 끝나면 컨텍스트가 닫힙니다(트랜잭션 범위). 그래서 서비스 밖 컨트롤러에서 엔티티는 준영속 상태이고, 초기화되지 않은 지연 로딩에 접근하면 LazyInitializationException이 발생합니다. 하지만 spring.jpa.open-in-view는 Spring Boot에서 기본값이 true라서 요청 처리 전체 동안 EntityManager를 열어 두어 컨트롤러와 뷰 렌더링 단계의 지연 로딩이 가능합니다. 단점은 뷰 렌더링 중에 DB 쿼리가 나가고(시작 시 경고 로그가 나옵니다) 영속성 컨텍스트와 커넥션이 길게 유지된다는 점입니다. 대안은 false로 설정하고 트랜잭션 안에서 fetch join이나 DTO로 필요한 데이터를 미리 조회하는 것입니다."
+  },
+  {
+    "questionId": "pc-adv-002",
+    "label": "weak",
+    "text": "트랜잭션이 끝나면 영속성 컨텍스트가 닫혀서 컨트롤러에서 지연 로딩을 하면 LazyInitializationException이 발생합니다. open-in-view를 true로 하면 이 문제가 해결됩니다."
+  },
+  {
+    "questionId": "tx-adv-001",
+    "label": "good",
+    "text": "ACID는 원자성(전부 성공하거나 전부 취소), 일관성(제약 조건을 만족하는 유효한 상태에서 다른 유효한 상태로 전이), 격리성(동시 트랜잭션이 서로 영향을 주지 않음), 지속성(커밋된 결과는 장애 후에도 유지)입니다. SQL 표준에서 격리 수준이 낮을수록 더 많은 이상 현상이 허용됩니다. READ UNCOMMITTED는 더티 리드, READ COMMITTED는 더티 리드를 막지만 반복 불가능한 읽기가 가능하고, REPEATABLE READ는 이를 막지만 팬텀 리드가 가능하며, SERIALIZABLE은 모두 막습니다. 격리 수준이 높을수록 동시성과 성능이 떨어지는 트레이드오프가 있습니다. 실제 DB는 표준과 다른데, PostgreSQL은 기본이 READ COMMITTED이고 READ UNCOMMITTED를 요청해도 READ COMMITTED처럼 동작하며, REPEATABLE READ에서도 스냅샷 격리로 팬텀 리드가 발생하지 않습니다."
+  },
+  {
+    "questionId": "tx-adv-001",
+    "label": "weak",
+    "text": "트랜잭션의 ACID는 원자성, 일관성, 격리성, 지속성입니다. 원자성은 모두 성공하거나 모두 실패하는 것이고, 격리 수준은 높을수록 이상 현상을 더 막지만 성능은 떨어집니다."
+  },
+  {
+    "questionId": "tx-adv-002",
+    "label": "good",
+    "text": "@Transactional은 프록시 기반이라 프록시를 거치는 외부 호출만 가로채 트랜잭션을 적용합니다. 같은 클래스 안에서 this로 다른 @Transactional 메서드를 호출하면(self-invocation) 프록시를 거치지 않으므로 어노테이션이 무시되고 REQUIRES_NEW 같은 설정도 적용되지 않습니다. 해결책은 해당 메서드를 별도 빈으로 분리해 주입받아 호출하거나 AspectJ 모드를 쓰는 것입니다. 또 기본 롤백 규칙은 RuntimeException과 Error만 롤백하고 체크 예외는 커밋하므로, 체크 예외도 롤백하려면 @Transactional(rollbackFor = Exception.class)로 지정합니다. 전파 속성 REQUIRED(기본)는 기존 트랜잭션이 있으면 참여하고 없으면 새로 시작하며, REQUIRES_NEW는 기존 트랜잭션을 보류하고 항상 새 트랜잭션을 시작해 독립적으로 커밋·롤백됩니다."
+  },
+  {
+    "questionId": "tx-adv-002",
+    "label": "weak",
+    "text": "같은 클래스 안에서 호출하면 프록시를 거치지 않아서 트랜잭션이 적용되지 않습니다. 체크 예외는 기본적으로 롤백되지 않아서 rollbackFor를 지정해야 합니다."
+  },
+  {
+    "questionId": "aop-adv-001",
+    "label": "good",
+    "text": "Spring AOP는 런타임에 대상 빈을 감싸는 프록시(JDK 동적 프록시 또는 CGLIB)를 만들어 호출을 가로채 Advice를 적용하고 실제 대상 객체에 호출을 위임하는 구조입니다. 같은 클래스 안에서 this로 메서드를 호출하면 프록시를 거치지 않고 대상 객체를 직접 호출하므로 @Transactional 같은 Advice가 적용되지 않습니다. 가장 권장되는 해결책은 대상 메서드를 별도 빈으로 분리해 주입받아 호출하는 구조 개선입니다. 그 밖에 자기 자신의 프록시를 주입받는 방법(순환 의존 느낌이라 설계가 어색해짐), AopContext.currentProxy()(exposeProxy 설정이 필요하고 코드가 스프링에 결합됨), AspectJ 위빙(설정과 빌드가 복잡해짐)이 있습니다."
+  },
+  {
+    "questionId": "aop-adv-001",
+    "label": "weak",
+    "text": "Spring AOP는 프록시를 만들어서 메서드 호출 앞뒤에 공통 로직을 실행하는 방식입니다. 같은 클래스 안에서 호출하면 프록시를 거치지 않아서 @Transactional이 적용되지 않습니다."
+  },
+  {
+    "questionId": "aop-adv-002",
+    "label": "good",
+    "text": "Spring AOP는 프록시 기반 런타임 위빙이라 스프링 빈의 메서드 실행 지점만 지원합니다. AspectJ는 컴파일 타임이나 로드 타임 위빙으로 필드 접근, 생성자 호출 등 더 넓은 조인 포인트를 지원합니다. Spring AOP의 한계로는 자기 호출에 적용되지 않고, 스프링 빈이 아닌 객체에는 쓸 수 없으며, private 메서드는 대상이 아니고 CGLIB에서는 final 클래스·메서드에 적용할 수 없다는 점이 있습니다. JDK 동적 프록시는 인터페이스를 구현해 프록시를 만들기 때문에 인터페이스 타입으로만 주입할 수 있고, CGLIB는 대상 클래스를 상속해 만들기 때문에 final 클래스·메서드에는 적용할 수 없습니다. Spring Boot는 spring.aop.proxy-target-class=true가 기본이라 CGLIB를 사용하며, 구체 클래스 타입으로 주입해도 동작해 프록시 타입 오류를 줄입니다."
+  },
+  {
+    "questionId": "aop-adv-002",
+    "label": "weak",
+    "text": "JDK 동적 프록시는 인터페이스 기반이고 CGLIB는 클래스를 상속해서 만드는 방식입니다. Spring Boot는 기본으로 CGLIB를 사용합니다."
+  },
+  {
+    "questionId": "bean-adv-001",
+    "label": "good",
+    "text": "빈 생명주기는 인스턴스 생성(생성자) → 의존성 주입 → Aware 콜백(BeanNameAware 등은 직접 호출되고 ApplicationContextAware 등은 후처리기가 호출) → BeanPostProcessor의 postProcessBeforeInitialization 순입니다. 그다음 초기화 콜백이 @PostConstruct → InitializingBean.afterPropertiesSet → 커스텀 init 메서드(@Bean initMethod) 순으로 실행되고, postProcessAfterInitialization에서 AOP 프록시 등으로 빈이 교체될 수 있습니다. 싱글톤 빈의 소멸은 @PreDestroy → DisposableBean.destroy → 커스텀 destroy 메서드 순이며, 컨테이너 close()나 셧다운 훅(Spring Boot는 기본 등록)으로 실행됩니다. @PostConstruct와 @PreDestroy는 jakarta.annotation 패키지이며 CommonAnnotationBeanPostProcessor가 처리하고, @Bean destroyMethod는 close나 shutdown을 추론하되 DisposableBean을 구현한 빈은 제외됩니다."
+  },
+  {
+    "questionId": "bean-adv-001",
+    "label": "weak",
+    "text": "빈은 생성되고 의존성이 주입된 뒤에 초기화 콜백이 호출됩니다. @PostConstruct는 의존성 주입이 끝난 다음에 실행되고, 컨테이너가 종료될 때 @PreDestroy가 실행됩니다."
+  },
+  {
+    "questionId": "bean-adv-002",
+    "label": "good",
+    "text": "싱글톤 빈에 프로토타입 빈을 필드나 생성자로 주입하면 싱글톤이 생성되는 시점에 한 번만 주입되어 이후 계속 같은 인스턴스가 쓰이므로 프로토타입의 의도가 깨집니다. 해결책으로 ObjectProvider(또는 jakarta.inject.Provider)로 필요할 때마다 getObject()로 가져오거나, @Lookup 메서드 주입, 스코프드 프록시(proxyMode)를 쓸 수 있습니다. 프로토타입 빈은 컨테이너가 생성과 초기화까지만 하고 이후 관리하지 않아서 @PreDestroy 같은 소멸 콜백이 호출되지 않습니다. 따라서 프로토타입 빈의 자원은 클라이언트가 직접 정리해야 하며, 필요하면 커스텀 빈 후처리기로 참조를 보관했다가 정리하는 방법이 있습니다."
+  },
+  {
+    "questionId": "bean-adv-002",
+    "label": "weak",
+    "text": "싱글톤 빈에 프로토타입 빈을 주입하면 주입 시점에 한 번만 생성되어 계속 같은 객체가 사용됩니다. ObjectProvider를 사용하면 매번 새로운 프로토타입 빈을 받을 수 있습니다."
+  },
+  {
+    "questionId": "ioc-adv-001",
+    "label": "good",
+    "text": "IoC는 객체 생성과 의존 관계 연결의 제어권을 개발자가 아닌 컨테이너에 넘기는 원칙이고, DI는 그 구현 방식으로 생성자·세터·필드 주입을 통해 의존성을 외부에서 넣어 주는 것입니다. 생성자 주입은 필수 의존성을 final로 두어 불변성을 확보하고, 누락되면 객체 생성이 실패해 필수 의존성이 보장되며, 컨테이너 없이도 생성자에 목 객체를 넣어 단위 테스트하기 쉽습니다. 필드 주입은 final을 쓸 수 없고 테스트가 어려우며 의존성이 숨겨지는 단점이 있고, 세터 주입은 선택적이거나 변경 가능한 의존성에 적합합니다. 생성자가 하나뿐이면 Spring 4.3부터 @Autowired를 생략할 수 있고, 생성자 주입은 순환 참조를 컨테이너가 해결하지 못해 설계 문제를 일찍 드러냅니다."
+  },
+  {
+    "questionId": "ioc-adv-001",
+    "label": "weak",
+    "text": "IoC는 제어의 역전으로 객체 생성을 컨테이너가 맡는 것이고, DI는 의존성 주입입니다. 생성자 주입이 권장되는 이유는 final로 선언할 수 있어서 안전하기 때문입니다."
+  },
+  {
+    "questionId": "ioc-adv-002",
+    "label": "good",
+    "text": "@Autowired는 먼저 타입으로 후보를 찾고, 같은 타입의 빈이 여러 개면 후보 선택 규칙이 적용되며, 끝까지 하나로 정해지지 않으면 NoUniqueBeanDefinitionException이 발생합니다. @Qualifier로 후보를 좁히고, @Primary로 우선 후보를 지정하며, 그래도 구분되지 않으면 필드(파라미터) 이름과 빈 이름이 일치하는 빈이 선택될 수 있습니다. 순환 참조는 생성자 주입에서는 해결되지 않아 BeanCurrentlyInCreationException 등으로 실패하며, Spring Boot 2.6부터 spring.main.allow-circular-references=false가 기본이라 금지됩니다. 해결책은 의존 방향을 재설계(공통 로직 분리, 이벤트 사용)하는 것이고, 임시방편으로 @Lazy 등을 쓸 수 있지만 설계 개선이 근본적인 해결입니다."
+  },
+  {
+    "questionId": "ioc-adv-002",
+    "label": "weak",
+    "text": "같은 타입의 빈이 여러 개면 @Qualifier나 @Primary로 어떤 빈을 주입할지 정할 수 있습니다. 순환 참조는 두 빈이 서로를 참조하는 것이고 오류가 발생합니다."
+  }
+]
