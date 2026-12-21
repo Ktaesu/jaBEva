@@ -11,17 +11,25 @@
  * Answer text and API keys are never printed or written to --out.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { summarize } from './summarize.mjs';
 
 const MAX_TEXT_LENGTH = 2000;
+const KNOWN_OPTIONS = new Set(['--base-url', '--answers', '--repeat', '--rpm', '--out', '--dry-run']);
+// setTimeout clamps delays above this to 1 ms, which would break the minimum request spacing.
+const MAX_TIMER_MS = 2_147_483_647;
+const MIN_RPM = 60_000 / MAX_TIMER_MS;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = { repeat: 3, rpm: 12 };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--dry-run') { opts.dryRun = true; continue; }
     const value = argv[++i];
-    if (value === undefined) throw new Error(`missing value for ${arg}`);
+    // A known option token in value position means the real value is missing; never swallow it
+    // (e.g. `--out --dry-run` must not turn a dry run into real requests).
+    if (value === undefined || KNOWN_OPTIONS.has(value)) throw new Error(`missing value for ${arg}`);
     if (arg === '--base-url') opts.baseUrl = value.replace(/\/+$/, '');
     else if (arg === '--answers') opts.answers = value;
     else if (arg === '--repeat') opts.repeat = Number(value);
@@ -32,12 +40,21 @@ function parseArgs(argv) {
   if (!opts.answers) throw new Error('--answers is required');
   if (!opts.dryRun && !opts.baseUrl) throw new Error('--base-url is required (or use --dry-run)');
   if (!Number.isInteger(opts.repeat) || opts.repeat < 1) throw new Error('--repeat must be a positive integer');
-  if (!(opts.rpm > 0)) throw new Error('--rpm must be greater than 0');
+  if (!Number.isFinite(opts.rpm) || opts.rpm < MIN_RPM) {
+    throw new Error(`--rpm must be a finite number of at least ${MIN_RPM.toExponential(2)}`);
+  }
   return opts;
 }
 
-function loadAnswers(path) {
-  const answers = JSON.parse(readFileSync(path, 'utf8'));
+export function loadAnswers(path) {
+  let answers;
+  try {
+    answers = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (err) {
+    // JSON.parse messages can quote a fragment of the answer text, so never forward them.
+    if (err instanceof SyntaxError) throw new Error('answers file is not valid JSON');
+    throw err;
+  }
   if (!Array.isArray(answers) || answers.length === 0) throw new Error('answers file must be a non-empty array');
   answers.forEach((a, i) => {
     if (typeof a.questionId !== 'string' || !a.questionId) throw new Error(`answers[${i}]: questionId required`);
@@ -111,4 +128,6 @@ async function main() {
   }
 }
 
-main().catch((err) => { console.error(`error: ${err.message}`); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((err) => { console.error(`error: ${err.message}`); process.exit(1); });
+}

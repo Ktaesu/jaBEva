@@ -26,9 +26,10 @@ node --test "scripts/essay-variance/*.test.mjs"
 
 1. `backend/.env`에 `GEMINI_API_KEY`를 적는다(gitignore 대상, 키 값은 문서·커밋·채팅에 남기지 않는다).
 2. DB: `docker run --rm -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=quiz -p 5433:5432 postgres:17-alpine`
-3. 서버(PowerShell, `backend/`에서). 측정 중 앱 자체 한도(IP, 전역)에 걸리지 않도록 높인다:
+3. 서버(PowerShell, `backend/`에서). 측정 중 앱 자체 한도(IP, 전역)에 걸리지 않도록 높인다. 이 서버는 Gemini 키가 있고 한도가 높으므로 **로컬 주소(`127.0.0.1`)에만 바인딩**하고(다른 호스트가 접속하면 측정과 무관한 요청이 운영과 나눠 쓰는 Gemini 한도를 소진할 수 있다), 측정이 끝나면 바로 종료한다:
 
 ```powershell
+$env:SERVER_ADDRESS="127.0.0.1"
 $env:PORT=8081
 $env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5433/quiz"
 $env:SPRING_DATASOURCE_USERNAME="postgres"
