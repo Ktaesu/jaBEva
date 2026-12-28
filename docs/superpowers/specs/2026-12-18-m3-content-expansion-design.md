@@ -1,6 +1,10 @@
 # M3 설계: 콘텐츠 확충과 M2 후속 점검
 
-작성일 2026-12-18 / 상태: 사용자 검토 대기(빌더 점검 반영 완료, 5.6절). 기반 문서: `2026-12-08-java-backend-quiz-app-design.md`(13절 마일스톤), `2026-12-09-m2-ai-grading-design.md`, `docs/backlog.md`.
+> 상태: 완료 (2026-12-29)
+>
+> 5.4 완료 기준 3개 충족, **목표 달성**(Spring 핵심 포함). ① 콘텐츠 main 배포와 시드 수 일치(`docs/m3-release-log.md`) ② 운영 관찰 3건 기록(`docs/deploy.md`, 2건은 AI 채점 트래픽이 없어 판정 보류) ③ 채점 편차 측정 기록(`docs/m3-grading-variance.md`, 점수 차 기준 초과 4건은 사용자 결정으로 수정하지 않음).
+
+작성일 2026-12-18. 기반 문서: `2026-12-08-java-backend-quiz-app-design.md`(13절 마일스톤), `2026-12-09-m2-ai-grading-design.md`, `docs/backlog.md`.
 
 > 표기: **[결정]** = 사용자와 합의, **[내 판단]** = 대화에서 정하지 않아 제가 채움(검토 필요).
 
